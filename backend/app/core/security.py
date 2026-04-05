@@ -1,0 +1,37 @@
+import uuid
+from datetime import datetime, timedelta, timezone
+
+import bcrypt
+import jwt
+
+from app.core.config import settings
+
+# bcrypt: cost = BCRYPT_ROUNDS (see OWASP / settings)
+def hash_password(plain: str) -> str:
+    hashed = bcrypt.hashpw(
+        plain.encode("utf-8"),
+        bcrypt.gensalt(rounds=settings.bcrypt_rounds),
+    )
+    return hashed.decode("ascii")
+
+# verify password
+def verify_password(plain: str, password_hash: str) -> bool:
+    try:
+        return bcrypt.checkpw(
+            plain.encode("utf-8"),
+            password_hash.encode("ascii"),
+        )
+    except ValueError:
+        return False
+
+# create access token for JWT
+def create_access_token(user_id: uuid.UUID, email: str) -> str:
+    now = datetime.now(timezone.utc)
+    expire = now + timedelta(minutes=settings.jwt_expire_minutes)
+    payload = {
+        "sub": str(user_id),
+        "email": email,
+        "iat": int(now.timestamp()), 
+        "exp": int(expire.timestamp()),
+    }
+    return jwt.encode(payload, settings.jwt_secret_key, algorithm="HS256")

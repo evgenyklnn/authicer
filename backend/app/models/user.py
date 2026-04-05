@@ -18,8 +18,7 @@ class UserRole(str, enum.Enum):
 
 
 class User(Base):
-# Модель синхронизирована с миграциями Alembic.
-# Менять схему только через ревизии.
+    # model synchronized with Alembic migrations - only through revisions
 
     __tablename__ = "users"
 

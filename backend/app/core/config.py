@@ -10,9 +10,14 @@ if _ROOT_ENV.is_file():
 
 
 class Settings(BaseSettings):
-
     model_config = SettingsConfigDict(**_cfg)
     database_url: str
+    # secret
+    jwt_secret_key: str
+    jwt_expire_minutes: int = 60
+
+    # bcrypt rounds count
+    bcrypt_rounds: int = 12
 
 
 settings = Settings()

@@ -35,3 +35,4 @@ class User(Base):
     )
     is_active: Mapped[bool] = mapped_column(Boolean(), nullable=False, default=True)
     two_factor_enabled: Mapped[bool] = mapped_column(Boolean(), nullable=False, default=False)
+    totp_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)

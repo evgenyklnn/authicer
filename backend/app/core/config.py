@@ -19,5 +19,11 @@ class Settings(BaseSettings):
     # bcrypt rounds count
     bcrypt_rounds: int = 12
 
-
+    oauth_callback_url: str = ""
+    oauth_state_expire_minutes: int = 10
+    oauth_google_client_id: str = ""
+    oauth_google_client_secret: str = ""
+    oauth_github_client_id: str = ""
+    oauth_github_client_secret: str = ""
+    
 settings = Settings()

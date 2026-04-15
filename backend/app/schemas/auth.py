@@ -33,27 +33,4 @@ class LoginRequest(BaseModel):
 class LoginResponse(BaseModel):
     access_token: str
     token_type: str # "refresh" if TOTP is set up, else "bearer"
-
-
-# request for TOTP setup for existing user with access token
-class TotpSetupRequest(BaseModel):
-    access_token: str
-
-
-# response for TOTP setup with URL to add to authenticator app
-class TotpSetupResponse(BaseModel):
-    totp_url: str
-    refresh_token: str # token to make sure that user added TOTP to authenticator app
-    token_type: str = "refresh"
-
-
-# request for totp verification after password authentication
-# with refresh token from login response and TOTP code from authenticator app
-class TotpVerifyRequest(BaseModel):
-    refresh_token: str # token from login response
-    code: str
-
-
-class TotpVerifyResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
+    

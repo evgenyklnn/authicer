@@ -77,7 +77,7 @@ def verify_totp_code(db: Session, refresh_token: str, code: str) -> str:
         raise AppError(
             "INVALID_TOTP_CODE",
             "Invalid TOTP code.",
-            400,
+            401,
         )
     return create_access_token(user.id, user.email)
 
@@ -109,7 +109,7 @@ def recover_totp(db: Session, refresh_token: str, code: str) -> str:
         raise AppError(
             "INVALID_RECOVERY_CODE",
             "Invalid recovery code.",
-            400,
+            401,
         )
     user.two_factor_enabled = False
     user.totp_secret = None

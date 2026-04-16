@@ -15,5 +15,5 @@ def register(body: RegisterRequest, db: DbSession) -> RegisterResponse:
 # login user with email and password and return JWT or raise AppError 401 with the same text (anti user-enumeration)
 @router.post("/login", response_model=LoginResponse)
 def login(body: LoginRequest, db: DbSession) -> LoginResponse:
-    token = login_user(db, body)
-    return LoginResponse(access_token=token)
+    token, token_type = login_user(db, body)
+    return LoginResponse(access_token=token, token_type=token_type)

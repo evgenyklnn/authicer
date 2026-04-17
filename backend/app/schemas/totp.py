@@ -36,3 +36,4 @@ class TotpRecoverRequest(BaseModel):
 class TotpRecoverResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    totp_enabled: bool

@@ -23,6 +23,7 @@ def setup_totp(db: Session, access_token: str) -> tuple[str, list[str], str]:
             "Invalid or expired token.",
             401,
         )
+        
     user = db.get(User, user_id)
     if user is None:
         raise AppError(
@@ -36,11 +37,13 @@ def setup_totp(db: Session, access_token: str) -> tuple[str, list[str], str]:
             "TOTP is already setup for this user.",
             409,
         )
+        
     totp_secret = token_urlsafe(32)
     recovery_codes = [token_urlsafe(16) for _ in range(10)]
     user.totp_secret = totp_secret
     user.two_factor_enabled = True
     user.recovery_codes = [hash_password(code) for code in recovery_codes]
+    
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -59,6 +62,7 @@ def verify_totp_code(db: Session, refresh_token: str, code: str) -> str:
             "Invalid or expired token.",
             401,
         )
+        
     user = db.get(User, user_id)
     if user is None:
         raise AppError(
@@ -72,6 +76,7 @@ def verify_totp_code(db: Session, refresh_token: str, code: str) -> str:
             "TOTP is not set up for this user.",
             400,
         )
+        
     totp = TOTP(user.totp_secret)
     if not totp.verify(code):
         raise AppError(
@@ -81,9 +86,9 @@ def verify_totp_code(db: Session, refresh_token: str, code: str) -> str:
         )
     return create_access_token(user.id, user.email)
 
-# recover (disable) TOTP for existing user, return access token,
+# recover TOTP for existing user, return access token and TOTP enabled status,
 # or raise AppError if user not found or TOTP not setup or code is incorrect
-def recover_totp(db: Session, refresh_token: str, code: str) -> str:
+def recover_totp(db: Session, refresh_token: str, code: str) -> tuple[str, bool]:
     user_id = get_id_from_token(refresh_token)
     if user_id is None:
         raise AppError(
@@ -104,16 +109,35 @@ def recover_totp(db: Session, refresh_token: str, code: str) -> str:
             "TOTP is not set up for this user.",
             400,
         )
-    if (not user.recovery_codes 
-        or not any(verify_password(code, hashed) for hashed in user.recovery_codes)):
+    if not user.recovery_codes:
         raise AppError(
             "INVALID_RECOVERY_CODE",
             "Invalid recovery code.",
             401,
         )
-    user.two_factor_enabled = False
-    user.totp_secret = None
-    user.recovery_codes = None
+
+    #search for matching code 
+    used_code_index = None
+    for i, hashed_code in enumerate(user.recovery_codes):
+        if verify_password(code, hashed_code):
+            used_code_index = i
+            break
+    if used_code_index is None:
+        # no matching code found
+        raise AppError(
+            "INVALID_RECOVERY_CODE",
+            "Invalid recovery code.",
+            401,
+        )
+    # remove used code
+    user.recovery_codes.pop(used_code_index)
+    
+    # no codes left, disable TOTP
+    if not user.recovery_codes:
+        user.two_factor_enabled = False
+        user.totp_secret = None
+        user.recovery_codes = None
+    
     db.add(user)
     db.commit()
-    return create_access_token(user.id, user.email)
+    return create_access_token(user.id, user.email), user.two_factor_enabled

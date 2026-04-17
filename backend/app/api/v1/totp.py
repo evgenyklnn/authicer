@@ -24,9 +24,9 @@ def totp_verify(body: TotpVerifyRequest, db: DbSession) -> TotpVerifyResponse:
     token = verify_totp_code(db, body.refresh_token, body.code)
     return TotpVerifyResponse(access_token=token)
 
-# recover (disable) TOTP for existing user using recovery code, return access token,
+# recover TOTP for existing user using recovery code, return access token and TOTP enabled status,
 # or raise AppError if user not found or TOTP not setup or code is incorrect
 @router.post("/totp-recover", response_model=TotpRecoverResponse)
 def totp_recover(body: TotpRecoverRequest, db: DbSession) -> TotpRecoverResponse:
-    token = recover_totp(db, body.refresh_token, body.recovery_code)
-    return TotpRecoverResponse(access_token=token)
+    token, totp_enabled = recover_totp(db, body.refresh_token, body.recovery_code)
+    return TotpRecoverResponse(access_token=token, totp_enabled=totp_enabled)

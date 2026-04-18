@@ -18,7 +18,6 @@ class UserRole(str, enum.Enum):
 
 
 class User(Base):
-    # model synchronized with Alembic migrations - only through revisions
 
     __tablename__ = "users"
 

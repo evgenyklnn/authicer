@@ -12,8 +12,20 @@
    docker compose up -d
    ```
 
-3. Дождаться `healthy`.
+3. Дождаться `healthy`. Схема создаётся автоматически из **`db/init.sql`** при первом запуске пустого тома PostgreSQL.
 
+Если база уже существовала без новых таблиц/колонок:
+
+```bash
+docker compose down -v
+docker compose up -d
+```
+
+Без Docker: примените скрипт вручную к пустой БД, например:
+
+```bash
+psql -h localhost -U authicer -d authicer -f db/init.sql
+```
 
 ## 2. Python venv
 
@@ -23,58 +35,9 @@ python -m venv .venv
 .\.venv\Scripts\pip install -r requirements.txt
 ```
 
-Дальше команды Alembic выполняйте из каталога **`backend`** (чтобы находились `alembic.ini` и пакет `app`).
+Изменения схемы вносить в **`db/init.sql`**
 
-## 3. Alembic usage
-
-### Текущая версия БД
-
-```bash
-.\.venv\Scripts\alembic current
-```
-
-### Применить все миграции (создать таблицы)
-
-```bash
-.\.venv\Scripts\alembic upgrade head
-```
-
-### Откатить последнюю миграцию
-
-```bash
-.\.venv\Scripts\alembic downgrade -1
-```
-
-### История ревизий
-
-```bash
-.\.venv\Scripts\alembic history
-```
-
-### Новая миграция после изменения моделей
-
-1. Правите SQLAlchemy-модели в `app/models/`.
-2. Сгенерировать черновик (сравнение с БД):
-
-   ```bash
-   .\.venv\Scripts\alembic revision --autogenerate -m "краткое описание"
-   ```
-
-3. **Обязательно открыть** созданный файл в `alembic/versions/`, проверить SQL.
-
-Применить:
-   ```bash
-   .\.venv\Scripts\alembic upgrade head
-   ```
-
-
-### Офлайн-SQL
-
-```bash
-.\.venv\Scripts\alembic upgrade head --sql
-```
-
-## 4. HTTP API
+## 3. HTTP API
 
 Убедитесь, что в корневом `.env` заданы **`DATABASE_URL`**, **`JWT_SECRET_KEY`**, при необходимости **`BCRYPT_ROUNDS`** и **`JWT_EXPIRE_MINUTES`** (см. `.env.example`).
 

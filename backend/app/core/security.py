@@ -35,3 +35,14 @@ def create_access_token(user_id: uuid.UUID, email: str) -> str:
         "exp": int(expire.timestamp()),
     }
     return jwt.encode(payload, settings.jwt_secret_key, algorithm="HS256")
+
+
+def get_id_from_token(token: str) -> uuid.UUID | None:
+    try:
+        payload = jwt.decode(token, settings.jwt_secret_key, algorithms=["HS256"])
+        user_id = uuid.UUID(payload["sub"])
+        return user_id
+    except jwt.ExpiredSignatureError:
+        return None
+    except jwt.InvalidTokenError:
+        return None

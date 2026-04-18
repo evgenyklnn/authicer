@@ -6,7 +6,7 @@ from app.api.v1 import auth, totp
 # Connected in main with prefix /api/v1
 api_v1_router = APIRouter()
 api_v1_router.include_router(auth.router, prefix="/auth", tags=["auth"])
-api_v1_router.include_router(totp.router, prefix="/totp", tags=["totp"])
+api_v1_router.include_router(totp.router, prefix="/auth", tags=["totp"])
 
 # Health check route
 @api_v1_router.get("/health")

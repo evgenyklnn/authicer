@@ -28,7 +28,7 @@ def register_user(db: Session, data: RegisterRequest) -> User:
     return user
 
 # login user with email and password and return JWT or raise AppError 401 with the same text (anti user-enumeration)
-def login_user(db: Session, data: LoginRequest) -> str:
+def login_user(db: Session, data: LoginRequest) -> tuple[str, str]:
     token = try_login_token(db, data.email, data.password)
     if token is None:
         raise AppError(
@@ -39,7 +39,7 @@ def login_user(db: Session, data: LoginRequest) -> str:
     return token
 
 # try to login user with email and password and return JWT or None if user not found or password is incorrect
-def try_login_token(db: Session, email: str, password: str) -> str | None:
+def try_login_token(db: Session, email: str, password: str) -> tuple[str, str] | None:
     email_norm = str(email).lower().strip()
     user = db.scalars(select(User).where(User.email == email_norm)).first()
     if user is None:
@@ -50,4 +50,8 @@ def try_login_token(db: Session, email: str, password: str) -> str | None:
         return None
     if not verify_password(password, user.password_hash):
         return None
-    return create_access_token(user.id, user.email)
+    if user.two_factor_enabled:
+        token_type = "refresh"
+    else:
+        token_type = "bearer"
+    return create_access_token(user.id, user.email), token_type

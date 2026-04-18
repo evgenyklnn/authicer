@@ -32,4 +32,5 @@ class LoginRequest(BaseModel):
 # response for logged in user with access token and token type
 class LoginResponse(BaseModel):
     access_token: str
-    token_type: str = "bearer"
+    token_type: str # "refresh" if TOTP is set up, else "bearer"
+    

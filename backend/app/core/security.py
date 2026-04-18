@@ -36,7 +36,7 @@ def create_access_token(user_id: uuid.UUID, email: str) -> str:
     }
     return jwt.encode(payload, settings.jwt_secret_key, algorithm="HS256")
 
-
+# get user_id from JWT token, return user_id or None if token is invalid or expired
 def get_id_from_token(token: str) -> uuid.UUID | None:
     try:
         payload = jwt.decode(token, settings.jwt_secret_key, algorithms=["HS256"])

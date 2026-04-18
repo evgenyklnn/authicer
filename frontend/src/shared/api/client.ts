@@ -1,0 +1,69 @@
+import type { ApiErrorResponse } from "./types";
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly requestId: string;
+
+  constructor(status: number, body: ApiErrorResponse["error"]) {
+    super(body.message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = body.code;
+    this.requestId = body.requestId;
+  }
+}
+
+type FetchJsonOpts = RequestInit & { skipJson?: boolean };
+
+export async function fetchJson<T>(
+  path: string,
+  init?: FetchJsonOpts,
+): Promise<T> {
+  const { skipJson, headers: hdrs, ...rest } = init ?? {};
+  const headers = new Headers(hdrs);
+  if (!headers.has("Content-Type") && rest.body && !(rest.body instanceof FormData)) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const res = await fetch(path, { ...rest, headers });
+
+  if (skipJson) {
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return undefined as T;
+  }
+
+  const text = await res.text();
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text) as unknown;
+    } catch {
+      throw new ApiError(res.status, {
+        code: `HTTP_${res.status}`,
+        message: text.slice(0, 200),
+        requestId: res.headers.get("X-Request-Id") ?? "",
+      });
+    }
+  }
+
+  if (!res.ok) {
+    const err = data as Partial<ApiErrorResponse> | null;
+    if (err?.error?.message && err.error.code) {
+      throw new ApiError(res.status, {
+        code: err.error.code,
+        message: err.error.message,
+        requestId: err.error.requestId ?? res.headers.get("X-Request-Id") ?? "",
+      });
+    }
+    throw new ApiError(res.status, {
+      code: `HTTP_${res.status}`,
+      message: typeof data === "object" && data !== null && "detail" in data
+        ? String((data as { detail: unknown }).detail)
+        : res.statusText,
+      requestId: res.headers.get("X-Request-Id") ?? "",
+    });
+  }
+
+  return data as T;
+}

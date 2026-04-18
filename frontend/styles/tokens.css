@@ -1,0 +1,21 @@
+:root {
+  --dc-green: #3dff9a;
+  --dc-green-hover: #5dffad;
+  --dc-green-muted: rgba(61, 255, 154, 0.18);
+  --dc-green-glow: rgba(61, 255, 154, 0.35);
+  --dc-navy: #050b14;
+  --dc-navy-soft: #0c1929;
+  --dc-surface: rgba(255, 255, 255, 0.78);
+  --dc-surface-strong: rgba(255, 255, 255, 0.9);
+  --dc-bg: #060d18;
+  --dc-border: rgba(255, 255, 255, 0.14);
+  --dc-border-strong: rgba(255, 255, 255, 0.22);
+  --dc-text: #0c1520;
+  --dc-muted: #4a5a6b;
+  --dc-danger: #ff4d6d;
+  --dc-radius: 16px;
+  --dc-radius-sm: 10px;
+  --dc-blur: 18px;
+  --font: "DM Sans", system-ui, -apple-system, sans-serif;
+  --dc-font-display: "Outfit", var(--font);
+}

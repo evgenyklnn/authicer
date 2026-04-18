@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.v1 import auth, totp
+from app.api.v1 import auth, oauth, totp
 
 # Router for all API v1
 # Connected in main with prefix /api/v1

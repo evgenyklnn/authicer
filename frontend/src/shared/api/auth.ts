@@ -8,7 +8,6 @@ import type {
 } from "./types";
 
 const AUTH = "/api/v1/auth";
-const TOTP = "/api/v1/totp";
 
 export function register(email: string, password: string) {
   return fetchJson<RegisterResponse>(`${AUTH}/register`, {
@@ -25,21 +24,21 @@ export function login(email: string, password: string) {
 }
 
 export function totpSetup(accessToken: string) {
-  return fetchJson<TotpSetupResponse>(`${TOTP}/totp-setup`, {
+  return fetchJson<TotpSetupResponse>(`${AUTH}/totp-setup`, {
     method: "POST",
     body: JSON.stringify({ access_token: accessToken }),
   });
 }
 
 export function totpVerify(refreshToken: string, code: string) {
-  return fetchJson<TotpVerifyResponse>(`${TOTP}/totp-verify`, {
+  return fetchJson<TotpVerifyResponse>(`${AUTH}/totp-verify`, {
     method: "POST",
     body: JSON.stringify({ refresh_token: refreshToken, code }),
   });
 }
 
 export function totpRecover(refreshToken: string, recoveryCode: string) {
-  return fetchJson<TotpRecoverResponse>(`${TOTP}/totp-recover`, {
+  return fetchJson<TotpRecoverResponse>(`${AUTH}/totp-recover`, {
     method: "POST",
     body: JSON.stringify({ refresh_token: refreshToken, recovery_code: recoveryCode }),
   });

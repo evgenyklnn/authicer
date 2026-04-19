@@ -8,6 +8,7 @@ from app.core.config import settings
 
 # bcrypt: cost = BCRYPT_ROUNDS (see OWASP / settings)
 def hash_password(plain: str) -> str:
+    """Hash plain password with bcrypt using configured cost."""
     hashed = bcrypt.hashpw(
         plain.encode("utf-8"),
         bcrypt.gensalt(rounds=settings.bcrypt_rounds),
@@ -16,6 +17,7 @@ def hash_password(plain: str) -> str:
 
 # verify password
 def verify_password(plain: str, password_hash: str) -> bool:
+    """Verify plain password against bcrypt hash."""
     try:
         return bcrypt.checkpw(
             plain.encode("utf-8"),
@@ -26,6 +28,7 @@ def verify_password(plain: str, password_hash: str) -> bool:
 
 # create access token for JWT
 def create_access_token(user_id: uuid.UUID, email: str) -> str:
+    """Create HS256 JWT access token with subject and email claims."""
     now = datetime.now(timezone.utc)
     expire = now + timedelta(minutes=settings.jwt_expire_minutes)
     payload = {
@@ -38,6 +41,7 @@ def create_access_token(user_id: uuid.UUID, email: str) -> str:
 
 # get user_id from JWT token, return user_id or None if token is invalid or expired
 def get_id_from_token(token: str) -> uuid.UUID | None:
+    """Decode JWT and return user id (sub) or None when token is invalid."""
     try:
         payload = jwt.decode(token, settings.jwt_secret_key, algorithms=["HS256"])
         user_id = uuid.UUID(payload["sub"])

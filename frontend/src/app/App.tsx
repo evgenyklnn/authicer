@@ -10,6 +10,8 @@ import { RecoverTotpPage } from "@/modules/auth/pages/RecoverTotpPage";
 import { RegisterPage } from "@/modules/auth/pages/RegisterPage";
 import { VerifyOtpPage } from "@/modules/auth/pages/VerifyOtpPage";
 import { TotpSetupPage } from "@/modules/account/pages/TotpSetupPage";
+import { RequireAuth } from "@/shared/components/RequireAuth";
+import { SettingsPage } from "@/modules/user/pages/SettingsPage";
 
 export default function App() {
   return (
@@ -25,6 +27,14 @@ export default function App() {
           <Route path="/verify-otp" element={<VerifyOtpPage />} />
           <Route path="/recover-totp" element={<RecoverTotpPage />} />
           <Route path="/totp-setup" element={<TotpSetupPage />} />
+          <Route
+            path="/app/settings"
+            element={
+              <RequireAuth>
+                <SettingsPage />
+              </RequireAuth>
+            }
+          />
           <Route path="/logout" element={<LogoutPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

@@ -41,8 +41,9 @@ export function HomePage() {
         )}
       </p>
       <p className="dc-muted-box" style={{ marginTop: 0, textAlign: "left" }}>
-        JWT is stored in <code>sessionStorage</code> for this tab only. Use{" "}
-        <Link to="/totp-setup">Security</Link> to set up authenticator-based 2FA.
+        JWT is stored in <code>sessionStorage</code> for this tab only. Open{" "}
+        <Link to="/app/settings">Settings</Link> for profile and password, or{" "}
+        <Link to="/totp-setup">Security</Link> for authenticator-based 2FA.
       </p>
     </div>
   );

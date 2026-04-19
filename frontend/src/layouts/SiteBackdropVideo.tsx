@@ -1,5 +1,5 @@
 /**
- * Фоновое видео на всех страницах (файл из public/).
+ * Фоновое видео для гостевого режима (до входа). Файл из public/.
  */
 export function SiteBackdropVideo() {
   return (

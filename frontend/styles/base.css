@@ -19,6 +19,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Match logged-in shell so overscroll / edges are not dark */
+html.dc-root--app,
+html.dc-root--app body {
+  background: var(--dc-app-bg);
+}
+
 a {
   color: #0d3d4a;
   font-weight: 600;

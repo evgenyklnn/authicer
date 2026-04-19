@@ -35,3 +35,12 @@ export type TotpRecoverResponse = {
   token_type: string;
   totp_enabled: boolean;
 };
+
+export type MeResponse = {
+  id: string;
+  email: string;
+  role: string;
+  is_active: boolean;
+  two_factor_enabled: boolean;
+  avatar_url: string | null;
+};

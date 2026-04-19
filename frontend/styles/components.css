@@ -391,3 +391,172 @@
 .dc-hero-links a:hover {
   color: #045a44;
 }
+
+/* —— App shell (settings / future dashboard) —— */
+.dc-main--app {
+  max-width: 560px;
+}
+
+.dc-settings-section {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid rgba(12, 40, 50, 0.1);
+}
+
+.dc-settings-section:first-of-type {
+  margin-top: 0.75rem;
+  padding-top: 0;
+  border-top: none;
+}
+
+.dc-settings-h2 {
+  margin: 0 0 0.75rem;
+  font-family: var(--dc-font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--dc-text);
+}
+
+.dc-settings-dl {
+  margin: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.dc-settings-dl div {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: 0.75rem;
+  font-size: 0.92rem;
+}
+
+.dc-settings-dl dt {
+  margin: 0;
+  color: var(--dc-muted);
+  font-weight: 600;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.dc-settings-dl dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--dc-text);
+}
+
+.dc-avatar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.dc-avatar-preview {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  background: rgba(6, 20, 30, 0.08);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.dc-avatar-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dc-avatar-placeholder {
+  font-size: 2rem;
+  font-weight: 800;
+  color: #067d5f;
+}
+
+.dc-avatar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.dc-btn-inline {
+  width: auto;
+  min-width: 0;
+}
+
+/* —— Logged-in shell: no video, light workspace —— */
+.dc-shell--app {
+  min-height: 100%;
+  background:
+    radial-gradient(ellipse 90% 70% at 0% 0%, rgba(61, 255, 154, 0.09), transparent 55%),
+    radial-gradient(ellipse 70% 50% at 100% 20%, rgba(15, 60, 90, 0.06), transparent 50%),
+    linear-gradient(
+      168deg,
+      var(--dc-app-bg) 0%,
+      #f5f7fb 42%,
+      var(--dc-app-bg-deep) 100%
+    );
+}
+
+.dc-shell--app .dc-shell__foreground {
+  background: transparent;
+  min-height: 100%;
+}
+
+.dc-shell--app .dc-topbar {
+  background: rgba(255, 255, 255, 0.82);
+  border-bottom: 1px solid rgba(12, 40, 50, 0.08);
+  box-shadow: 0 4px 24px rgba(5, 25, 45, 0.04);
+  backdrop-filter: blur(12px) saturate(1.1);
+  -webkit-backdrop-filter: blur(12px) saturate(1.1);
+}
+
+.dc-shell--app .dc-brand {
+  color: var(--dc-text);
+}
+
+.dc-shell--app .dc-brand-text {
+  background: none;
+  -webkit-background-clip: unset;
+  background-clip: unset;
+  color: var(--dc-text);
+}
+
+.dc-shell--app .dc-topnav a {
+  color: var(--dc-navy-soft);
+}
+
+.dc-shell--app .dc-topnav a:hover {
+  color: #067d5f;
+  background: rgba(6, 125, 95, 0.08);
+}
+
+.dc-shell--app .dc-topnav-user {
+  color: var(--dc-muted);
+}
+
+.dc-shell--app .dc-topnav-accent {
+  border-color: rgba(6, 125, 95, 0.35);
+  background: rgba(6, 125, 95, 0.08);
+  color: #067d5f;
+}
+
+.dc-shell--app .dc-topnav-accent:hover {
+  background: rgba(6, 125, 95, 0.14) !important;
+  color: #045a44 !important;
+}
+
+.dc-shell--app .dc-card {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(12, 40, 50, 0.08);
+  box-shadow:
+    0 4px 20px rgba(5, 25, 45, 0.05),
+    0 0 0 1px rgba(255, 255, 255, 0.7) inset;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}

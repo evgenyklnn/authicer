@@ -29,7 +29,34 @@ export async function fetchJson<T>(
   const res = await fetch(path, { ...rest, headers });
 
   if (skipJson) {
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      const errText = await res.text();
+      let errData: unknown = null;
+      if (errText) {
+        try {
+          errData = JSON.parse(errText) as unknown;
+        } catch {
+          throw new ApiError(res.status, {
+            code: `HTTP_${res.status}`,
+            message: errText.slice(0, 200),
+            requestId: res.headers.get("X-Request-Id") ?? "",
+          });
+        }
+      }
+      const parsed = errData as Partial<ApiErrorResponse> | null;
+      if (parsed?.error?.message && parsed.error.code) {
+        throw new ApiError(res.status, {
+          code: parsed.error.code,
+          message: parsed.error.message,
+          requestId: parsed.error.requestId ?? res.headers.get("X-Request-Id") ?? "",
+        });
+      }
+      throw new ApiError(res.status, {
+        code: `HTTP_${res.status}`,
+        message: res.statusText,
+        requestId: res.headers.get("X-Request-Id") ?? "",
+      });
+    }
     return undefined as T;
   }
 

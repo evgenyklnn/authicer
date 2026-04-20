@@ -69,3 +69,23 @@ def generate_keys() -> tuple[bytes, str]:
     
     secret_key_b64 = b64encode(seed).decode('ascii')
     return public_key_bytes, secret_key_b64
+
+def generate_challenge() -> tuple[bytes, str]:
+    """Generate a 32-byte random challenge and its URL-safe base64 encoding."""
+    challenge_bytes = secrets.token_bytes(32)
+    challenge_b64 = urlsafe_b64encode(challenge_bytes).decode('ascii')
+    return (challenge_bytes, challenge_b64)
+
+def verify_signature(public_key_bytes: bytes, message: bytes, signature_b64: str) -> bool:
+    """
+    Verify an Ed25519 signature using the raw public key.
+    Returns True if the signature is valid, False otherwise.
+    """
+    try:
+        signature = urlsafe_b64decode(signature_b64)
+        public_key = ed25519.Ed25519PublicKey.from_public_bytes(public_key_bytes)
+        public_key.verify(signature, message)
+        return True
+    except Exception as e:
+        print("VERIFY ERROR:", e)
+        return False

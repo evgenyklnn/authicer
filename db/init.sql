@@ -29,3 +29,36 @@ CREATE TABLE api_keys (
 
 CREATE INDEX ix_api_keys_user_id ON api_keys(user_id);
 CREATE INDEX ix_api_keys_revoked_at ON api_keys(revoked_at);
+
+CREATE TYPE device_status AS ENUM ('PENDING', 'ACTIVE');
+
+CREATE TABLE devices (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL,
+    api_key_id UUID NOT NULL,
+    fingerprint_hash BYTEA NOT NULL,          -- SHA-256 hash (32 bytes)
+    status device_status NOT NULL DEFAULT 'PENDING',
+    pending_expires_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_used TIMESTAMPTZ,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (api_key_id) REFERENCES api_keys(id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_devices_user_id ON devices(user_id);
+CREATE INDEX ix_devices_api_key_id ON devices(api_key_id);
+CREATE INDEX ix_devices_status ON devices(status);
+CREATE INDEX ix_devices_pending_expires_at ON devices(pending_expires_at);
+
+CREATE TABLE challenges (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    device_id UUID NOT NULL,
+    challenge BYTEA NOT NULL,                 -- 32 bytes random challenge
+    expires_at TIMESTAMPTZ NOT NULL,
+    used BOOLEAN NOT NULL DEFAULT false,
+    FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_challenges_device_id ON challenges(device_id);
+CREATE INDEX ix_challenges_expires_at ON challenges(expires_at);
+CREATE INDEX ix_challenges_used ON challenges(used);

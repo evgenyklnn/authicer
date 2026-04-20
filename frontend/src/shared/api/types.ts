@@ -36,6 +36,70 @@ export type TotpRecoverResponse = {
   totp_enabled: boolean;
 };
 
+export type ApiKeyOut = {
+  id: string;
+  name: string;
+  public_key: string;
+  created_at: string;
+  last_used_at: string | null;
+};
+
+export type KeysGetResponse = {
+  status: string;
+  keys: ApiKeyOut[];
+};
+
+export type KeysCreateRequest = {
+  name: string;
+};
+
+export type KeysCreateResponse = {
+  status: string;
+  key: ApiKeyOut;
+  secret_key: string;
+};
+
+export type KeysDeleteResponse = {
+  status: string;
+  message: string;
+};
+
+export type FingerprintRegisterRequest = {
+  user_id: string;
+  app_id: string;
+  fingerprint: string;
+  key_id: string;
+};
+
+export type FingerprintRegisterResponse = {
+  status: string;
+  device_id: string | null;
+  challenge: string | null;
+};
+
+export type FingerprintVerifyRequest = {
+  device_id: string;
+  signature: string;
+  key_id?: string | null;
+};
+
+export type FingerprintVerifyResponse = {
+  status: string;
+  token: string | null;
+};
+
+export type FingerprintChallengeRequest = {
+  app_id: string;
+  fingerprint: string;
+};
+
+export type FingerprintChallengeResponse = {
+  status: string;
+  device_id: string | null;
+  token: string | null;
+  challenge: string | null;
+};
+
 export type MeResponse = {
   id: string;
   email: string;

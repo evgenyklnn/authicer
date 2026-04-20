@@ -11,7 +11,9 @@ import { RegisterPage } from "@/modules/auth/pages/RegisterPage";
 import { VerifyOtpPage } from "@/modules/auth/pages/VerifyOtpPage";
 import { TotpSetupPage } from "@/modules/account/pages/TotpSetupPage";
 import { RequireAuth } from "@/shared/components/RequireAuth";
-import { SettingsPage } from "@/modules/user/pages/SettingsPage";
+import { SettingsMenuPage } from "@/modules/user/pages/SettingsMenuPage";
+import { ApiKeysPage } from "@/modules/user/pages/ApiKeysPage";
+import { DevicesPage } from "@/modules/user/pages/DevicesPage";
 
 export default function App() {
   return (
@@ -31,7 +33,23 @@ export default function App() {
             path="/app/settings"
             element={
               <RequireAuth>
-                <SettingsPage />
+                <SettingsMenuPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/api-keys"
+            element={
+              <RequireAuth>
+                <ApiKeysPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/devices"
+            element={
+              <RequireAuth>
+                <DevicesPage />
               </RequireAuth>
             }
           />

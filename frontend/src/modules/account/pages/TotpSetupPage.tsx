@@ -73,7 +73,7 @@ export function TotpSetupPage() {
       )}
 
       <p className="dc-sub" style={{ marginTop: "1.25rem", marginBottom: 0 }}>
-        <Link to="/">Home</Link>
+        <Link to="/app/settings">Back to settings</Link>
       </p>
     </div>
   );

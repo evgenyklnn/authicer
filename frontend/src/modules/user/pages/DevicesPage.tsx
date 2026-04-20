@@ -1,0 +1,190 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import FingerprintJS from "@fingerprintjs/fingerprintjs";
+import * as ed from "@noble/ed25519";
+import { ApiErrorDisplay } from "@/shared/components/ApiErrorDisplay";
+import { getApiKeys } from "@/shared/api/keys";
+import { deviceRegister, deviceVerify } from "@/shared/api/fingerprint";
+import { getAccessToken, setAccessToken } from "@/shared/session";
+import { readJwtSub } from "@/shared/jwt";
+import type { ApiKeyOut } from "@/shared/api/types";
+
+const APP_ID = import.meta.env.VITE_APP_ID ?? "authicer-web";
+
+function base64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function base64UrlToBytes(b64url: string): Uint8Array {
+  const b64 = b64url.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((b64url.length + 3) % 4);
+  return base64ToBytes(b64);
+}
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+export function DevicesPage() {
+  const accessToken = getAccessToken();
+  const userId = useMemo(() => (accessToken ? readJwtSub(accessToken) : null), [accessToken]);
+
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState<unknown>(null);
+
+  const [keys, setKeys] = useState<ApiKeyOut[]>([]);
+  const [selectedKeyId, setSelectedKeyId] = useState<string>("");
+  const [secretKey, setSecretKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [okMsg, setOkMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    let cancelled = false;
+    (async () => {
+      setErr(null);
+      setLoading(true);
+      try {
+        const res = await getApiKeys(accessToken);
+        if (cancelled) return;
+        setKeys(res.keys ?? []);
+        setSelectedKeyId((prev) => prev || res.keys?.[0]?.id || "");
+      } catch (e) {
+        if (!cancelled) setErr(e);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [accessToken]);
+
+  if (!accessToken) return null;
+
+  return (
+    <div className="dc-card">
+      <h1>Devices</h1>
+      <p className="dc-sub">Register this browser as a trusted device using fingerprint + API key signature.</p>
+
+      {err ? <ApiErrorDisplay error={err} /> : null}
+      {okMsg ? (
+        <p
+          className="dc-alert"
+          role="status"
+          style={{ borderColor: "rgba(5, 120, 80, 0.35)", background: "rgba(5, 120, 80, 0.08)", color: "#0d4a3a" }}
+        >
+          {okMsg}
+        </p>
+      ) : null}
+
+      <section className="dc-settings-section" aria-labelledby="device-register-heading">
+        <h2 id="device-register-heading" className="dc-settings-h2">
+          Register device
+        </h2>
+
+        <div className="dc-field">
+          <label htmlFor="device-key">Key</label>
+          <select
+            id="device-key"
+            className="dc-input"
+            value={selectedKeyId}
+            onChange={(e) => setSelectedKeyId(e.target.value)}
+            disabled={busy || loading}
+          >
+            {(keys ?? []).map((k) => (
+              <option key={k.id} value={k.id}>
+                {k.name}
+              </option>
+            ))}
+          </select>
+          <p className="dc-sub" style={{ marginTop: "0.5rem", marginBottom: 0 }}>
+            Pick which API key should be associated with this device.
+          </p>
+        </div>
+
+        <div className="dc-field">
+          <label htmlFor="device-secret">Secret key (base64 seed)</label>
+          <input
+            id="device-secret"
+            className="dc-input"
+            value={secretKey}
+            onChange={(e) => setSecretKey(e.target.value)}
+            disabled={busy || loading}
+            placeholder="Paste secret_key from key creation"
+            autoComplete="off"
+          />
+          <p className="dc-sub" style={{ marginTop: "0.5rem", marginBottom: 0 }}>
+            Needed to sign the server challenge. We don’t store it.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          className="dc-btn dc-btn-primary"
+          disabled={busy || loading || !selectedKeyId || !secretKey.trim() || !userId}
+          onClick={async () => {
+            if (!userId) {
+              setErr(new Error("Missing user id in access token."));
+              return;
+            }
+            setErr(null);
+            setOkMsg(null);
+            setBusy(true);
+            try {
+              const fp = await FingerprintJS.load();
+              const result = await fp.get();
+              const fingerprint = result.visitorId;
+
+              const reg = await deviceRegister({
+                user_id: userId,
+                app_id: APP_ID,
+                fingerprint,
+                key_id: selectedKeyId,
+              });
+
+              if (!reg.device_id || !reg.challenge) {
+                throw new Error("Server did not return device_id/challenge.");
+              }
+
+              const seed = base64ToBytes(secretKey.trim());
+              const challenge = base64UrlToBytes(reg.challenge);
+              const signatureBytes = await ed.signAsync(challenge, seed);
+              const signature = bytesToBase64Url(signatureBytes);
+
+              const ver = await deviceVerify({ device_id: String(reg.device_id), signature });
+              if (!ver.token) throw new Error("Server did not return token.");
+
+              setAccessToken(ver.token);
+              setOkMsg("Device registered and verified. Session token updated.");
+            } catch (e) {
+              setErr(e);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? "Registering…" : "Register device"}
+        </button>
+      </section>
+
+      <section className="dc-settings-section" aria-labelledby="devices-list-heading">
+        <h2 id="devices-list-heading" className="dc-settings-h2">
+          Your devices
+        </h2>
+        <p className="dc-sub" style={{ marginBottom: 0 }}>
+          Device list API is planned at <code>/api/v1/me/devices</code>. UI will be wired when endpoint is available.
+        </p>
+      </section>
+
+      <p className="dc-sub" style={{ marginTop: "1.25rem", marginBottom: 0 }}>
+        <Link to="/app/settings">Back to settings</Link>
+      </p>
+    </div>
+  );
+}
+

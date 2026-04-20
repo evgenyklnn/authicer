@@ -9,6 +9,15 @@ from cryptography.hazmat.primitives.asymmetric import ed25519
 
 from app.core.config import settings
 
+
+def _urlsafe_b64decode_nopad(value: str) -> bytes:
+    """
+    Decode base64url string that may come with or without '=' padding.
+    """
+    normalized = value.strip()
+    normalized += "=" * (-len(normalized) % 4)
+    return urlsafe_b64decode(normalized)
+
 # bcrypt: cost = BCRYPT_ROUNDS (see OWASP / settings)
 def hash_password(plain: str) -> str:
     """Hash plain password with bcrypt using configured cost."""
@@ -82,7 +91,7 @@ def verify_signature(public_key_bytes: bytes, message: bytes, signature_b64: str
     Returns True if the signature is valid, False otherwise.
     """
     try:
-        signature = urlsafe_b64decode(signature_b64)
+        signature = _urlsafe_b64decode_nopad(signature_b64)
         public_key = ed25519.Ed25519PublicKey.from_public_bytes(public_key_bytes)
         public_key.verify(signature, message)
         return True

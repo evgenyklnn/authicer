@@ -32,13 +32,11 @@ def fingerprint_check_device_status(db: Session, fingerprint: str, app_id: str) 
     device = db.query(Device).filter(
         Device.fingerprint_hash == fingerprint_hash
     ).first()
-    print(device.status, device.fingerprint_hash)
     if not device:
         raise AppError("DEVICE_NOT_FOUND", "Device not registered", 404)
 
     need_challenge = False
     if device.status != DeviceStatus.ACTIVE:
-        print(device.status)
         need_challenge = True
     elif device.last_used and (datetime.now(timezone.utc) - device.last_used) > MAX_TIME_ALIVE:
         need_challenge = True
@@ -158,8 +156,7 @@ def fingerprint_register_device(db: Session, user_id: str, app_id: str, fingerpr
     fingerprint_hash = hashlib.sha256(fingerprint.encode('utf-8')).digest()
     existing_device = db.query(Device).filter(
         Device.user_id == user_id,
-        Device.fingerprint_hash == fingerprint_hash,
-        Device.status == DeviceStatus.ACTIVE
+        Device.fingerprint_hash == fingerprint_hash
     ).first()
     if existing_device:
         raise AppError(

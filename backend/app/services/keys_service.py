@@ -2,10 +2,17 @@ import base64
 from uuid import UUID, uuid4
 from sqlalchemy.orm import Session
 from app.models.key import ApiKey
+from app.models.user import User
 from app.schemas.keys import ApiKeyOut
 from app.core.exceptions import AppError
 from datetime import datetime
 from app.core.security import get_id_from_token, generate_keys
+
+def _is_excist(db: Session, user_id: UUID) -> bool:
+    user = db.query(User).filter(
+        User.id == user_id,
+    ).first()
+    return user is not None
 
 def update_key_last_used(db: Session, key_id: UUID):
     db.query(ApiKey).filter(ApiKey.id == key_id).update({"last_used_at": datetime.utcnow()})
@@ -35,8 +42,14 @@ def keys_service_create(db: Session, authorization: str, name: str) -> tuple[str
 
     access_token = authorization[7:]
     user_id = get_id_from_token(access_token)
-    public_key_bytes, secret_key_b64  = generate_keys()
+    if(not (user_id and _is_excist(db, user_id))):
+        raise AppError(
+            "USER_NOT_FOUND",
+            "User not found",
+            401,
+        )
     
+    public_key_bytes, secret_key_b64  = generate_keys()
     api_key = add_key_to_db(db, user_id, name, public_key_bytes)
     
     key_out = ApiKeyOut(
@@ -60,6 +73,12 @@ def keys_service_get(db: Session, authorization: str) -> tuple[str, list[ApiKeyO
 
     access_token = authorization[7:]
     user_id = get_id_from_token(access_token)
+    if(not (user_id and _is_excist(db, user_id))):
+        raise AppError(
+            "USER_NOT_FOUND",
+            "User not found",
+            401,
+        )
     
     try:
         db_keys = db.query(ApiKey).filter(
@@ -95,6 +114,13 @@ def keys_service_revoke(db: Session, key_id: UUID, authorization: str) -> tuple[
 
     access_token = authorization[7:]
     user_id = get_id_from_token(access_token)
+    if(not (user_id and _is_excist(db, user_id))):
+        raise AppError(
+            "USER_NOT_FOUND",
+            "User not found",
+            401,
+        )
+
     key = db.query(ApiKey).filter(
         ApiKey.id == key_id,
         ApiKey.user_id == user_id,

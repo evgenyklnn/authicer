@@ -1,8 +1,11 @@
 import uuid
-from datetime import datetime, timedelta, timezone
-
+import secrets
 import bcrypt
 import jwt
+
+from datetime import datetime, timedelta, timezone
+from base64 import b64encode, urlsafe_b64decode, urlsafe_b64encode
+from cryptography.hazmat.primitives.asymmetric import ed25519
 
 from app.core.config import settings
 
@@ -50,3 +53,19 @@ def get_id_from_token(token: str) -> uuid.UUID | None:
         return None
     except jwt.InvalidTokenError:
         return None
+
+def generate_keys() -> tuple[bytes, str]:
+    """
+    Generate key pair Ed25519.
+    Returns:
+        public_key_bytes (bytes): 32 bytes of public keys
+        secret_key_b64 (str): seed secret key base64
+    """
+    private_key = ed25519.Ed25519PrivateKey.generate()
+    public_key = private_key.public_key()
+    
+    seed = private_key.private_bytes_raw()
+    public_key_bytes = public_key.public_bytes_raw()
+    
+    secret_key_b64 = b64encode(seed).decode('ascii')
+    return public_key_bytes, secret_key_b64

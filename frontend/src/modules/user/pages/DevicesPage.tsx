@@ -4,10 +4,10 @@ import FingerprintJS from "@fingerprintjs/fingerprintjs";
 import * as ed from "@noble/ed25519";
 import { ApiErrorDisplay } from "@/shared/components/ApiErrorDisplay";
 import { getApiKeys } from "@/shared/api/keys";
-import { deviceRegister, deviceVerify } from "@/shared/api/fingerprint";
+import { deleteDevice, deviceRegister, deviceVerify, getDevices } from "@/shared/api/fingerprint";
 import { getAccessToken, setAccessToken } from "@/shared/session";
 import { readJwtSub } from "@/shared/jwt";
-import type { ApiKeyOut } from "@/shared/api/types";
+import type { ApiKeyOut, DeviceOut } from "@/shared/api/types";
 
 const APP_ID = import.meta.env.VITE_APP_ID ?? "authicer-web";
 
@@ -29,6 +29,18 @@ function bytesToBase64Url(bytes: Uint8Array): string {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
+function formatWhen(iso: string | null) {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString();
+}
+
+function shortHash(value: string) {
+  if (value.length <= 20) return value;
+  return `${value.slice(0, 12)}...${value.slice(-6)}`;
+}
+
 export function DevicesPage() {
   const accessToken = getAccessToken();
   const userId = useMemo(() => (accessToken ? readJwtSub(accessToken) : null), [accessToken]);
@@ -37,39 +49,54 @@ export function DevicesPage() {
   const [err, setErr] = useState<unknown>(null);
 
   const [keys, setKeys] = useState<ApiKeyOut[]>([]);
+  const [devices, setDevices] = useState<DeviceOut[]>([]);
+
   const [selectedKeyId, setSelectedKeyId] = useState<string>("");
   const [secretKey, setSecretKey] = useState("");
-  const [busy, setBusy] = useState(false);
+
+  const [registerBusy, setRegisterBusy] = useState(false);
+  const [deleteBusyId, setDeleteBusyId] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
+
+  async function refresh(tokenOverride?: string) {
+    const token = tokenOverride ?? accessToken;
+    if (!token) return;
+    setErr(null);
+    setLoading(true);
+    try {
+      const [keysRes, devicesRes] = await Promise.all([getApiKeys(token), getDevices(token)]);
+      setKeys(keysRes.keys ?? []);
+      setSelectedKeyId((prev) => prev || keysRes.keys?.[0]?.id || "");
+      setDevices(devicesRes.devices ?? []);
+    } catch (e) {
+      setErr(e);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
     if (!accessToken) return;
     let cancelled = false;
     (async () => {
-      setErr(null);
-      setLoading(true);
-      try {
-        const res = await getApiKeys(accessToken);
-        if (cancelled) return;
-        setKeys(res.keys ?? []);
-        setSelectedKeyId((prev) => prev || res.keys?.[0]?.id || "");
-      } catch (e) {
-        if (!cancelled) setErr(e);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+      if (cancelled) return;
+      await refresh();
     })();
     return () => {
       cancelled = true;
     };
   }, [accessToken]);
 
+  const rows = useMemo(() => {
+    return [...devices].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+  }, [devices]);
+
   if (!accessToken) return null;
 
   return (
     <div className="dc-card">
       <h1>Devices</h1>
-      <p className="dc-sub">Register this browser as a trusted device using fingerprint + API key signature.</p>
+      <p className="dc-sub">Register this browser as a trusted device using fingerprint and API key signature.</p>
 
       {err ? <ApiErrorDisplay error={err} /> : null}
       {okMsg ? (
@@ -94,7 +121,7 @@ export function DevicesPage() {
             className="dc-input"
             value={selectedKeyId}
             onChange={(e) => setSelectedKeyId(e.target.value)}
-            disabled={busy || loading}
+            disabled={registerBusy || loading}
           >
             {(keys ?? []).map((k) => (
               <option key={k.id} value={k.id}>
@@ -114,19 +141,19 @@ export function DevicesPage() {
             className="dc-input"
             value={secretKey}
             onChange={(e) => setSecretKey(e.target.value)}
-            disabled={busy || loading}
+            disabled={registerBusy || loading}
             placeholder="Paste secret_key from key creation"
             autoComplete="off"
           />
           <p className="dc-sub" style={{ marginTop: "0.5rem", marginBottom: 0 }}>
-            Needed to sign the server challenge. We don’t store it.
+            Needed to sign the server challenge. We do not store it.
           </p>
         </div>
 
         <button
           type="button"
           className="dc-btn dc-btn-primary"
-          disabled={busy || loading || !selectedKeyId || !secretKey.trim() || !userId}
+          disabled={registerBusy || loading || !selectedKeyId || !secretKey.trim() || !userId}
           onClick={async () => {
             if (!userId) {
               setErr(new Error("Missing user id in access token."));
@@ -134,7 +161,7 @@ export function DevicesPage() {
             }
             setErr(null);
             setOkMsg(null);
-            setBusy(true);
+            setRegisterBusy(true);
             try {
               const fp = await FingerprintJS.load();
               const result = await fp.get();
@@ -160,15 +187,16 @@ export function DevicesPage() {
               if (!ver.token) throw new Error("Server did not return token.");
 
               setAccessToken(ver.token);
-              setOkMsg("Device registered and verified. Session token updated.");
+              setOkMsg("Device registered and verified.");
+              await refresh(ver.token);
             } catch (e) {
               setErr(e);
             } finally {
-              setBusy(false);
+              setRegisterBusy(false);
             }
           }}
         >
-          {busy ? "Registering…" : "Register device"}
+          {registerBusy ? "Registering..." : "Register device"}
         </button>
       </section>
 
@@ -176,9 +204,56 @@ export function DevicesPage() {
         <h2 id="devices-list-heading" className="dc-settings-h2">
           Your devices
         </h2>
-        <p className="dc-sub" style={{ marginBottom: 0 }}>
-          Device list API is planned at <code>/api/v1/me/devices</code>. UI will be wired when endpoint is available.
-        </p>
+
+        {loading ? (
+          <p className="dc-sub">Loading...</p>
+        ) : rows.length === 0 ? (
+          <p className="dc-sub">No devices yet.</p>
+        ) : (
+          <div className="dc-key-table" role="table" aria-label="Devices list">
+            <div className="dc-key-table__head" role="row">
+              <div role="columnheader">Status</div>
+              <div role="columnheader">Fingerprint hash</div>
+              <div role="columnheader">Created</div>
+              <div role="columnheader">Last used</div>
+              <div role="columnheader" aria-label="Actions" />
+            </div>
+            {rows.map((d) => (
+              <div className="dc-key-table__row" role="row" key={d.id}>
+                <div role="cell" className="dc-key-table__name">
+                  {d.status}
+                </div>
+                <div role="cell" title={d.fingerprint_hash}>
+                  <code className="dc-key-table__mono">{shortHash(d.fingerprint_hash)}</code>
+                </div>
+                <div role="cell">{formatWhen(d.created_at)}</div>
+                <div role="cell">{formatWhen(d.last_used)}</div>
+                <div role="cell" className="dc-key-table__actions">
+                  <button
+                    type="button"
+                    className="dc-btn dc-btn-ghost dc-btn-inline"
+                    disabled={Boolean(deleteBusyId) || registerBusy}
+                    onClick={async () => {
+                      if (!window.confirm("Delete this device?")) return;
+                      setErr(null);
+                      setDeleteBusyId(d.id);
+                      try {
+                        await deleteDevice(accessToken, d.id);
+                        await refresh();
+                      } catch (e) {
+                        setErr(e);
+                      } finally {
+                        setDeleteBusyId(null);
+                      }
+                    }}
+                  >
+                    {deleteBusyId === d.id ? "Deleting..." : "Delete"}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <p className="dc-sub" style={{ marginTop: "1.25rem", marginBottom: 0 }}>
@@ -187,4 +262,3 @@ export function DevicesPage() {
     </div>
   );
 }
-

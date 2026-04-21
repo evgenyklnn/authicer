@@ -100,6 +100,24 @@ export type FingerprintChallengeResponse = {
   challenge: string | null;
 };
 
+export type DeviceStatus = "PENDING" | "ACTIVE";
+
+export type DeviceOut = {
+  id: string;
+  user_id: string;
+  api_key_id: string;
+  fingerprint_hash: string;
+  status: DeviceStatus;
+  pending_expires_at: string | null;
+  created_at: string;
+  last_used: string | null;
+};
+
+export type FingerprintGetDevicesResponse = {
+  status: string;
+  devices: DeviceOut[];
+};
+
 export type MeResponse = {
   id: string;
   email: string;

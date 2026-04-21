@@ -1,7 +1,22 @@
 from pydantic import BaseModel
-from typing import Optional
-
 from uuid import UUID
+from datetime import datetime
+from typing import Optional
+from enum import Enum
+
+class DeviceStatus(str, Enum):
+    PENDING = "PENDING"
+    ACTIVE = "ACTIVE"
+
+class DeviceOut(BaseModel):
+    id: UUID
+    user_id: UUID
+    api_key_id: UUID
+    fingerprint_hash: str
+    status: DeviceStatus
+    pending_expires_at: Optional[datetime] = None
+    created_at: datetime
+    last_used: Optional[datetime] = None
 
 class FingerprintRegisterRequest(BaseModel):
     user_id: str
@@ -32,3 +47,7 @@ class FingerprintVerifyRequest(BaseModel):
 class FingerprintVerifyResponse(BaseModel):
     status: str
     token: Optional[str] = None
+
+class FingerprintGetDevicesResponse(BaseModel):
+    status: str
+    devices: list[DeviceOut]

@@ -2,15 +2,22 @@ import hashlib
 from uuid import UUID
 from sqlalchemy.orm import Session
 from app.models.device import Device, DeviceStatus
+from app.schemas.fingerprint import DeviceOut
 from app.models.user import User
 from app.models.key import ApiKey
 from app.models.challenge import Challenge
 from app.core.exceptions import AppError
 from datetime import timedelta, datetime, timezone
-from app.core.security import generate_challenge, create_access_token, verify_signature
+from app.core.security import generate_challenge, create_access_token, verify_signature, get_id_from_token
 from app.services.keys_service import update_key_last_used
 
 MAX_TIME_ALIVE = timedelta(days=1)
+
+def _is_excist(db: Session, user_id: UUID) -> bool:
+    user = db.query(User).filter(
+        User.id == user_id,
+    ).first()
+    return user is not None
 
 def _add_challenge_db(db: Session, challenge_bytes: bytes, device_id: UUID, ttl_minutes: int = 5) -> bool:
     try:
@@ -190,3 +197,44 @@ def fingerprint_register_device(db: Session, user_id: str, app_id: str, fingerpr
         device.id,
         challenge_b64
     )
+
+def fingerprint_get_devices(db: Session, authorization: str):
+    if not authorization.startswith("Bearer "):
+        raise AppError(
+            "INVALID_AUTH",
+            "Invalid authorization header",
+            401,
+        )
+
+    access_token = authorization[7:]
+    user_id = get_id_from_token(access_token)
+    if(not (user_id and _is_excist(db, user_id))):
+        raise AppError(
+            "USER_NOT_FOUND",
+            "User not found",
+            401,
+        )
+
+    try:
+        devices_db = db.query(Device).filter(Device.user_id == user_id).all()
+        devices_out = []
+        for device in devices_db:
+            device_out = DeviceOut(
+                id=device.id,
+                user_id=device.user_id,
+                api_key_id=device.api_key_id,
+                fingerprint_hash=device.fingerprint_hash.hex(),
+                status=device.status,
+                pending_expires_at=device.pending_expires_at,
+                created_at=device.created_at,
+                last_used=device.last_used,
+            )
+            devices_out.append(device_out)
+        
+        return "200", devices_out
+    except:
+        raise AppError(
+            "SERVER_ERROR",
+            "Server error",
+            500,
+        )

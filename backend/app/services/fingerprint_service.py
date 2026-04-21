@@ -10,6 +10,7 @@ from app.core.exceptions import AppError
 from datetime import timedelta, datetime, timezone
 from app.core.security import generate_challenge, create_access_token, verify_signature, get_id_from_token
 from app.services.keys_service import update_key_last_used
+from app.models.device import Device
 
 MAX_TIME_ALIVE = timedelta(days=1)
 
@@ -238,3 +239,41 @@ def fingerprint_get_devices(db: Session, authorization: str):
             "Server error",
             500,
         )
+
+def fingerprint_service_delete_device(db: Session, device_id: UUID, authorization: str):
+    if not authorization.startswith("Bearer "):
+        raise AppError(
+            "INVALID_AUTH",
+            "Invalid authorization header",
+            401,
+        )
+
+    access_token = authorization[7:]
+    user_id = get_id_from_token(access_token)
+    if(not (user_id and _is_excist(db, user_id))):
+        raise AppError(
+            "USER_NOT_FOUND",
+            "User not found",
+            401,
+        )
+    
+    device = db.query(Device).filter(Device.id == device_id).first()
+    if not device:
+        raise AppError(
+            "DEVICE_NOT_FOUND",
+            "Device not found",
+            404,
+        )
+    
+    if device.user_id != user_id:
+        raise AppError(
+            "FORBIDDEN",
+            "You do not own this device",
+            403,
+        )
+
+    db.query(Challenge).filter(Challenge.device_id == device.id).delete(synchronize_session=False)
+    db.delete(device)
+    db.commit()
+    return "200", "Device deleted successfully"
+    

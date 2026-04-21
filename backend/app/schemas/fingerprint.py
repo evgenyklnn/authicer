@@ -51,3 +51,7 @@ class FingerprintVerifyResponse(BaseModel):
 class FingerprintGetDevicesResponse(BaseModel):
     status: str
     devices: list[DeviceOut]
+
+class FingerprintDeviceDeleteResponse(BaseModel):
+    status: str
+    message: str    

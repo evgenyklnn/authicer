@@ -30,7 +30,6 @@ export function AppLayout() {
               <>
                 <span className="dc-topnav-user">{email ?? "Signed in"}</span>
                 <Link to="/app/settings">Settings</Link>
-                <Link to="/totp-setup">Security</Link>
                 <Link to="/logout">Log out</Link>
               </>
             ) : (

@@ -1,10 +1,22 @@
 import uuid
-from datetime import datetime, timedelta, timezone
-
+import secrets
 import bcrypt
 import jwt
 
+from datetime import datetime, timedelta, timezone
+from base64 import b64encode, urlsafe_b64decode, urlsafe_b64encode
+from cryptography.hazmat.primitives.asymmetric import ed25519
+
 from app.core.config import settings
+
+
+def _urlsafe_b64decode_nopad(value: str) -> bytes:
+    """
+    Decode base64url string that may come with or without '=' padding.
+    """
+    normalized = value.strip()
+    normalized += "=" * (-len(normalized) % 4)
+    return urlsafe_b64decode(normalized)
 
 # bcrypt: cost = BCRYPT_ROUNDS (see OWASP / settings)
 def hash_password(plain: str) -> str:
@@ -50,3 +62,39 @@ def get_id_from_token(token: str) -> uuid.UUID | None:
         return None
     except jwt.InvalidTokenError:
         return None
+
+def generate_keys() -> tuple[bytes, str]:
+    """
+    Generate key pair Ed25519.
+    Returns:
+        public_key_bytes (bytes): 32 bytes of public keys
+        secret_key_b64 (str): seed secret key base64
+    """
+    private_key = ed25519.Ed25519PrivateKey.generate()
+    public_key = private_key.public_key()
+    
+    seed = private_key.private_bytes_raw()
+    public_key_bytes = public_key.public_bytes_raw()
+    
+    secret_key_b64 = b64encode(seed).decode('ascii')
+    return public_key_bytes, secret_key_b64
+
+def generate_challenge() -> tuple[bytes, str]:
+    """Generate a 32-byte random challenge and its URL-safe base64 encoding."""
+    challenge_bytes = secrets.token_bytes(32)
+    challenge_b64 = urlsafe_b64encode(challenge_bytes).decode('ascii')
+    return (challenge_bytes, challenge_b64)
+
+def verify_signature(public_key_bytes: bytes, message: bytes, signature_b64: str) -> bool:
+    """
+    Verify an Ed25519 signature using the raw public key.
+    Returns True if the signature is valid, False otherwise.
+    """
+    try:
+        signature = _urlsafe_b64decode_nopad(signature_b64)
+        public_key = ed25519.Ed25519PublicKey.from_public_bytes(public_key_bytes)
+        public_key.verify(signature, message)
+        return True
+    except Exception as e:
+        print("VERIFY ERROR:", e)
+        return False

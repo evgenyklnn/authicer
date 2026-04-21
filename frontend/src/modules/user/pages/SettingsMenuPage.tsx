@@ -1,0 +1,30 @@
+import { Link } from "react-router-dom";
+
+export function SettingsMenuPage() {
+  return (
+    <div className="dc-card">
+      <h1>Settings</h1>
+      <p className="dc-sub">Manage account security and API access.</p>
+
+      <div className="dc-menu-grid" role="list">
+        <Link to="/devices" className="dc-menu-item" role="listitem">
+          <div className="dc-menu-item__title">Devices</div>
+          <div className="dc-menu-item__sub">Fingerprint registration</div>
+        </Link>
+        <Link to="/api-keys" className="dc-menu-item" role="listitem">
+          <div className="dc-menu-item__title">Keys</div>
+          <div className="dc-menu-item__sub">Manage API keys</div>
+        </Link>
+        <Link to="/totp-setup" className="dc-menu-item" role="listitem">
+          <div className="dc-menu-item__title">TOTP</div>
+          <div className="dc-menu-item__sub">Set up authenticator (2FA)</div>
+        </Link>
+      </div>
+
+      <p className="dc-sub" style={{ marginTop: "1.25rem", marginBottom: 0 }}>
+        <Link to="/">Home</Link>
+      </p>
+    </div>
+  );
+}
+

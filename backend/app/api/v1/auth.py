@@ -1,4 +1,4 @@
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, Request
 
 from app.api.deps import DbSession
 from app.services.auth_service import login_user, register_user

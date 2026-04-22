@@ -68,6 +68,7 @@ def try_login_token(db: Session, email: str, password: str, ip: str) -> tuple[st
 
     if not user.password_hash:
         return None
+    print(user.email, user.is_active)
     if not user.is_active:
         return None
     if not verify_password(password, user.password_hash):

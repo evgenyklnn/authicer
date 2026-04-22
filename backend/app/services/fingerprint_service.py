@@ -63,7 +63,7 @@ def fingerprint_check_device_status(db: Session, fingerprint: str, ip: str) -> t
         user = db.query(User).filter(
             User.id == device.user_id,
         ).first()
-        if not user:
+        if not user or not user.is_active:
             raise AppError(
                 "USER_NOT_FOUND",
                 "API key not found",
@@ -115,7 +115,7 @@ def fingerprint_verify_sign(db: Session, device_id: str, sign: str, ip: str) -> 
     user = db.query(User).filter(
         User.id == device.user_id,
     ).first()
-    if not user:
+    if not user or not user.is_active:
         raise AppError(
             "USER_NOT_FOUND",
             "API key not found",

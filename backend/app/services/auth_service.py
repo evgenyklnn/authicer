@@ -3,16 +3,21 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError
-from app.core.security import create_access_token, hash_password, verify_password
+from app.core.security import create_access_token, hash_password, verify_password, get_id_from_token
 from app.models.user import User
 from app.schemas.auth import LoginRequest, RegisterRequest
+from app.services.notify_service import IncidentType, NotificationType, notify, update_user_ip, get_ip_address
+
+
+signin_attemps = {}
 
 # register user with email and password and return User model
-def register_user(db: Session, data: RegisterRequest) -> User:
+def register_user(db: Session, data: RegisterRequest, ip: str) -> User:
     email_norm = str(data.email).lower().strip()
     user = User(
         email=email_norm,
         password_hash=hash_password(data.password),
+        ip_address=ip
     )
     db.add(user)
     try:
@@ -25,31 +30,52 @@ def register_user(db: Session, data: RegisterRequest) -> User:
             "User with this email already exists.",
             409,
         ) from None
+    
+    notify(db, "New user registered", NotificationType.ADMIN, user.id, IncidentType.ACCOUNT_REGISTER, {"email": user.email})
     return user
 
 # login user with email and password and return JWT or raise AppError 401 with the same text (anti user-enumeration)
-def login_user(db: Session, data: LoginRequest) -> tuple[str, str]:
-    token = try_login_token(db, data.email, data.password)
+def login_user(db: Session, data: LoginRequest, ip: str) -> tuple[str, str]:
+    token = try_login_token(db, data.email, data.password, ip)
     if token is None:
         raise AppError(
             "INVALID_CREDENTIALS",
             "Invalid email or password.",
             401,
         )
+    update_user_ip(db, get_id_from_token(token=token), ip)
     return token
 
 # try to login user with email and password and return JWT or None if user not found or password is incorrect
-def try_login_token(db: Session, email: str, password: str) -> tuple[str, str] | None:
+def try_login_token(db: Session, email: str, password: str, ip: str) -> tuple[str, str] | None:
     email_norm = str(email).lower().strip()
     user = db.scalars(select(User).where(User.email == email_norm)).first()
-    if user is None:
+    if user is None:    
         return None
+    
+    if (user.id not in signin_attemps):
+        signin_attemps.setdefault(user.id, 0)
+    signin_attemps[user.id] += 1
+    
+    if (signin_attemps[user.id] > 5):
+        notify(db, "More than 5 login attempts", NotificationType.WARNING, user.id, IncidentType.EXCESSIVE_LOGIN_ATTEMPTS, "You are blocked for 10 minutes")
+        # add block_user
+        
+    if (signin_attemps[user.id] > 10):
+        notify(db, "More than 5 login attempts", NotificationType.WARNING, user.id, IncidentType.EXCESSIVE_LOGIN_ATTEMPTS, "You are blocked for 30 minutes")
+        # add block_user
+        signin_attemps[user.id] = 0
+
     if not user.password_hash:
         return None
     if not user.is_active:
         return None
     if not verify_password(password, user.password_hash):
         return None
+    ip_address = get_ip_address(db, user.id)
+    if ip_address and ip_address != ip:
+        notify(db, "Login from new IP address", NotificationType.WARNING, user.id, IncidentType.ACCOUNT_LOCKOUT, {"old_ip": ip_address, "new_ip": ip})
+        update_user_ip(db, user.id, ip)
     if user.two_factor_enabled:
         token_type = "refresh"
     else:

@@ -10,6 +10,7 @@ from app.core.exceptions import AppError
 from datetime import timedelta, datetime, timezone
 from app.core.security import generate_challenge, create_access_token, verify_signature, get_id_from_token
 from app.services.keys_service import update_key_last_used
+from app.services.notify_service import IncidentType, NotificationType, notify, get_ip_address, update_user_ip
 from app.models.device import Device
 
 MAX_TIME_ALIVE = timedelta(days=1)
@@ -35,7 +36,7 @@ def _add_challenge_db(db: Session, challenge_bytes: bytes, device_id: UUID, ttl_
     except Exception:
         return False
 
-def fingerprint_check_device_status(db: Session, fingerprint: str, app_id: str) -> tuple[str, str, str | None]:
+def fingerprint_check_device_status(db: Session, fingerprint: str, ip: str) -> tuple[str, str, str | None]:
     fingerprint_hash = hashlib.sha256(fingerprint.encode('utf-8')).digest()
     device = db.query(Device).filter(
         Device.fingerprint_hash == fingerprint_hash
@@ -68,10 +69,14 @@ def fingerprint_check_device_status(db: Session, fingerprint: str, app_id: str) 
                 "API key not found",
                 401,
             )
+        ip_address = get_ip_address(db, user.id)
+        if ip_address and ip_address != ip:
+            notify(db, "Login from new IP address", NotificationType.WARNING, user.id, IncidentType.ACCOUNT_LOCKOUT, {"old_ip": ip_address, "new_ip": ip})
+            update_user_ip(db=db, user_id=user.id, ip=ip)
         token = create_access_token(user.id, user.email)
         return ("200", str(device.id), token, None)
 
-def fingerprint_verify_sign(db: Session, device_id: str, sign: str) -> tuple[str, str]:
+def fingerprint_verify_sign(db: Session, device_id: str, sign: str, ip: str) -> tuple[str, str]:
     device = db.query(Device).filter(
         Device.id == device_id,
     ).first()
@@ -139,6 +144,10 @@ def fingerprint_verify_sign(db: Session, device_id: str, sign: str) -> tuple[str
     db.commit()
 
     update_key_last_used(db, key_id=api_key.id)
+    ip_address = get_ip_address(db, user.id)
+    if ip_address and ip_address != ip:
+        notify(db, "Login from new IP address", NotificationType.WARNING, user.id, IncidentType.ACCOUNT_LOCKOUT, {"old_ip": ip_address, "new_ip": ip})
+        update_user_ip(db=db, user_id=user.id, ip=ip)
     
     token = create_access_token(user.id, user.email)
     return "200", token

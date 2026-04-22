@@ -1,0 +1,115 @@
+from uuid import UUID
+from sqlalchemy.orm import Session
+from app.core.exceptions import AppError
+from app.models.incident import IncidentRecord
+from app.models.user import User
+from enum import Enum
+from app.core.notify import send_email
+
+class IncidentType(str, Enum):
+    DIFFERENT_IP = "different_ip"
+    INVALID_PASSWORD = "invalid_password"
+    REPEATED_FAILED_ATTEMPT = "repeated_failed_attempt"
+    EXCESSIVE_LOGIN_ATTEMPTS = "excessive_login_attempts"
+    SUSPICIOUS_USER_AGENT = "suspicious_user_agent"
+    TWO_FA_FAILURE = "two_fa_failure"
+    ACCOUNT_LOCKOUT = "account_lockout"
+    ACCOUNT_REGISTER = "account_register"
+
+INCIDENT_DESCRIPTIONS = {
+    IncidentType.DIFFERENT_IP: "Вход с другого IP-адреса",
+    IncidentType.INVALID_PASSWORD: "Попытка входа с неверным паролем",
+    IncidentType.REPEATED_FAILED_ATTEMPT: "Неудачная попытка повторить действие",
+    IncidentType.EXCESSIVE_LOGIN_ATTEMPTS: "Слишком много попыток входа за короткое время",
+    IncidentType.SUSPICIOUS_USER_AGENT: "Подозрительный User-Agent (браузер/устройство)",
+    IncidentType.TWO_FA_FAILURE: "Неудачная попытка двухфакторной аутентификации",
+    IncidentType.ACCOUNT_LOCKOUT: "Блокировка аккаунта из-за нарушений",
+    IncidentType.ACCOUNT_REGISTER: "Регистрация нового аккаунта",
+}
+
+INCIDENT_WEIGHTS = {
+    IncidentType.DIFFERENT_IP: 200,
+    IncidentType.INVALID_PASSWORD: 100,
+    IncidentType.REPEATED_FAILED_ATTEMPT: 150,
+    IncidentType.EXCESSIVE_LOGIN_ATTEMPTS: 300,
+    IncidentType.SUSPICIOUS_USER_AGENT: 120,
+    IncidentType.TWO_FA_FAILURE: 180,
+    IncidentType.ACCOUNT_LOCKOUT: 500,
+}
+
+class NotificationType(str, Enum):
+    INFO = "info"
+    WARNING = "warning"
+    CRITICAL = "critical"
+    ADMIN = "admin"
+
+def get_ip_address(db: Session, user_id: str) -> str:
+    user = db.get(User, user_id)
+    if user is None:
+        return None
+    return user.ip_address
+
+def update_user_ip(db: Session, user_id: str, ip: str) -> None:
+    user = db.get(User, user_id)
+    if user:
+        user.ip_address = ip
+        db.add(user)
+        db.commit()
+
+def admin_emails(db:Session) -> list[str]:
+    # Placeholder implementation - replace with actual admin email retrieval logic
+    # return ["max.za4@yandex.ru", "kalinin.zhe@yandex.ru", "gumunus@yandex.ru"]
+    return ["gumunus@yandex.ru"]
+
+def _add_incident_db(db: Session, message: str, notify_type: NotificationType, user_id: UUID, incident_type: IncidentType, details: dict) -> str:
+    """Creates an incident record in the database and returns status and risk_id."""
+    try:
+        weight = INCIDENT_WEIGHTS.get(incident_type, 100)
+        incident = IncidentRecord(
+            user_id=user_id,
+            incident_type=incident_type.value,
+            weight=weight,
+            notification_type=notify_type,
+            message=message,
+            details=details,
+        )
+        db.add(incident)
+        db.commit()
+        return str(incident.id)
+    except Exception as e:
+        print(e)
+        return None
+
+def notify(db: Session, message: str, notify_type: NotificationType, user_id: UUID, incident_type: IncidentType, details: dict) -> tuple[str, str]:
+    """Sends a notification about an incident and returns status and risk_id."""
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise AppError(
+            "USER_NOT_FOUND",
+            "User not found",
+            401,
+        )
+    
+    risk_id = _add_incident_db(db, message, notify_type, user_id, incident_type, details)
+    if (risk_id is None):
+        raise AppError(
+            "SERVER_ERROR",
+            "Fail create incident record",
+            500,
+        )
+
+    human_incident = INCIDENT_DESCRIPTIONS.get(incident_type, message or incident_type.value)
+    email_body = f"Incident: {human_incident}\nDetails: {details}"
+    
+    if (notify_type in (NotificationType.WARNING, NotificationType.CRITICAL)):
+        if (not send_email(to_email=user.email, subject=f"Security Alert: {notify_type.value}", body=email_body)):
+            raise AppError(
+                "SERVER_ERROR",
+                "Fail send email",
+                500,
+            )
+    if notify_type == NotificationType.ADMIN:
+        for email in admin_emails(db):
+            send_email(to_email=email, subject=f"Admin Notification: {notify_type.value}", body=email_body)
+    return "200", risk_id
+

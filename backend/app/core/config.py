@@ -27,5 +27,10 @@ class Settings(BaseSettings):
     oauth_github_client_secret: str = ""
     avatar_dir: str = "backend/storage/avatars"
     avatar_max_bytes: int = 2_000_000
+
+    email: str = ""
+    email_password: str = ""
+    smtp_host: str = "localhost"
+    smtp_port: int = 1025
     
 settings = Settings()

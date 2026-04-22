@@ -7,7 +7,7 @@ import { getApiKeys } from "@/shared/api/keys";
 import { deleteDevice, deviceRegister, deviceVerify, getDevices } from "@/shared/api/fingerprint";
 import { getAccessToken, setAccessToken } from "@/shared/session";
 import { readJwtSub } from "@/shared/jwt";
-import type { ApiKeyOut, DeviceOut } from "@/shared/api/types";
+import type { ApiKeyOut, DeviceOut, DeviceStatus } from "@/shared/api/types";
 
 const APP_ID = import.meta.env.VITE_APP_ID ?? "authicer-web";
 
@@ -40,6 +40,11 @@ function shortHash(value: string) {
   if (value.length <= 20) return value;
   return `${value.slice(0, 12)}...${value.slice(-6)}`;
 }
+
+const DEVICE_STATUS_LABELS: Record<DeviceStatus, string> = {
+  ACTIVE: "Active",
+  PENDING: "Pending confirmation",
+};
 
 export function DevicesPage() {
   const accessToken = getAccessToken();
@@ -178,6 +183,8 @@ export function DevicesPage() {
                 throw new Error("Server did not return device_id/challenge.");
               }
 
+              await refresh();
+
               const seed = base64ToBytes(secretKey.trim());
               const challenge = base64UrlToBytes(reg.challenge);
               const signatureBytes = await ed.signAsync(challenge, seed);
@@ -221,7 +228,14 @@ export function DevicesPage() {
             {rows.map((d) => (
               <div className="dc-key-table__row" role="row" key={d.id}>
                 <div role="cell" className="dc-key-table__name">
-                  {d.status}
+                  <div className="dc-device-status">
+                    <span className={`dc-status-chip dc-status-chip--${d.status.toLowerCase()}`}>
+                      {DEVICE_STATUS_LABELS[d.status] ?? d.status}
+                    </span>
+                    {d.status === "PENDING" && d.pending_expires_at ? (
+                      <span className="dc-device-status__meta">Expires {formatWhen(d.pending_expires_at)}</span>
+                    ) : null}
+                  </div>
                 </div>
                 <div role="cell" title={d.fingerprint_hash}>
                   <code className="dc-key-table__mono">{shortHash(d.fingerprint_hash)}</code>

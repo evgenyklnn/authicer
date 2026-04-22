@@ -15,6 +15,8 @@ class IncidentType(str, Enum):
     TWO_FA_FAILURE = "two_fa_failure"
     ACCOUNT_LOCKOUT = "account_lockout"
     ACCOUNT_REGISTER = "account_register"
+    FINGERPRINT_VERIFICATION_FAILURE = "fingerprint_verification_failure"
+    FOREIGN_DEVICE_DELETE_ATTEMPT = "foreign_device_delete_attempt"
 
 INCIDENT_DESCRIPTIONS = {
     IncidentType.DIFFERENT_IP: "Вход с другого IP-адреса",
@@ -25,6 +27,8 @@ INCIDENT_DESCRIPTIONS = {
     IncidentType.TWO_FA_FAILURE: "Неудачная попытка двухфакторной аутентификации",
     IncidentType.ACCOUNT_LOCKOUT: "Блокировка аккаунта из-за нарушений",
     IncidentType.ACCOUNT_REGISTER: "Регистрация нового аккаунта",
+    IncidentType.FINGERPRINT_VERIFICATION_FAILURE: "Неудачная попытка подтверждения подписи",
+    IncidentType.FOREIGN_DEVICE_DELETE_ATTEMPT: "Попытка удалить чужое устройство",
 }
 
 INCIDENT_WEIGHTS = {
@@ -35,6 +39,8 @@ INCIDENT_WEIGHTS = {
     IncidentType.SUSPICIOUS_USER_AGENT: 120,
     IncidentType.TWO_FA_FAILURE: 180,
     IncidentType.ACCOUNT_LOCKOUT: 500,
+    IncidentType.FINGERPRINT_VERIFICATION_FAILURE: 200,
+    IncidentType.FOREIGN_DEVICE_DELETE_ATTEMPT: 250,
 }
 
 class NotificationType(str, Enum):

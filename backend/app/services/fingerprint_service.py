@@ -132,6 +132,7 @@ def fingerprint_verify_sign(db: Session, device_id: str, sign: str, ip: str) -> 
     signature_b64 = sign
     
     if not verify_signature(api_key.public_key, message, signature_b64):
+        notify(db, "Failed fingerprint verification", NotificationType.WARNING, user.id, IncidentType.FINGERPRINT_VERIFICATION_FAILURE, {"msg": "Somebody tried to use a invalid fingerprint", "device_id": str(device.id)})
         raise AppError(
             "INVALID_SIGNATURE", 
             "Signature verification failed", 
@@ -275,13 +276,15 @@ def fingerprint_service_delete_device(db: Session, device_id: UUID, authorizatio
         )
     
     if device.user_id != user_id:
+        notify(db, "Attempt to delete another user's device",NotificationType.WARNING, device.user_id, IncidentType.FOREIGN_DEVICE_DELETE_ATTEMPT, {"attempted_by_user_id": str(user_id), "device_id": str(device.id)},)
         raise AppError(
             "FORBIDDEN",
             "You do not own this device",
             403,
         )
 
-    db.query(Challenge).filter(Challenge.device_id == device.id).delete(synchronize_session=False)
+    challenge = db.query(Challenge).filter(Challenge.device_id == device.id).first()
+    db.delete(challenge)
     db.delete(device)
     db.commit()
     return "200", "Device deleted successfully"

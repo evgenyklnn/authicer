@@ -448,6 +448,11 @@
   border-top: 1px solid rgba(12, 40, 50, 0.08);
 }
 
+.dc-key-table__head--users,
+.dc-key-table__row--users {
+  grid-template-columns: 1.4fr 0.9fr auto;
+}
+
 .dc-key-table__mono {
   font-family: ui-monospace, monospace;
   font-size: 0.85rem;

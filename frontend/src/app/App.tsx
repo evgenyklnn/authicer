@@ -14,6 +14,7 @@ import { RequireAuth } from "@/shared/components/RequireAuth";
 import { SettingsMenuPage } from "@/modules/user/pages/SettingsMenuPage";
 import { ApiKeysPage } from "@/modules/user/pages/ApiKeysPage";
 import { DevicesPage } from "@/modules/user/pages/DevicesPage";
+import { UsersPage } from "@/modules/user/pages/UsersPage";
 
 export default function App() {
   return (
@@ -50,6 +51,14 @@ export default function App() {
             element={
               <RequireAuth>
                 <DevicesPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/admin/users"
+            element={
+              <RequireAuth>
+                <UsersPage />
               </RequireAuth>
             }
           />

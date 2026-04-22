@@ -126,3 +126,30 @@ export type MeResponse = {
   two_factor_enabled: boolean;
   avatar_url: string | null;
 };
+
+export type AdminUserOut = {
+  id: string;
+  email: string;
+  password_hash?: string | null;
+  is_active: boolean;
+  role?: string;
+};
+
+export type AdminUsersResponse = {
+  users: AdminUserOut[];
+};
+
+export type AdminBanRequest = {
+  ban_reason: string;
+  message: string;
+};
+
+export type AdminBanResponse = {
+  status: string;
+  message: string;
+};
+
+export type AdminRoleResponse = {
+  status: string;
+  message: string;
+};

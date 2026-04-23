@@ -1,22 +1,72 @@
-##postgres service
 services:
   postgres:
-    image: postgres:16-alpine
     container_name: authicer-postgres
+    image: postgres:16-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
-    ports:
-      - "5432:5432"
+    networks:
+      - authicer_net
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - authicer_pgdata:/var/lib/postgresql/data
       - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
+
+  nginx:
+    container_name: authicer-nginx
+    image: nginxinc/nginx-unprivileged:alpine-slim
+    networks:
+      - authicer_net
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - frontend_dist:/usr/share/nginx/html:ro
+    depends_on:
+      frontend:
+        condition: service_started
+      backend:
+        condition: service_started
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+
+  backend:
+    container_name: authicer-backend
+    image: authicer/backend:latest
+    pull_policy: never
+    build: ./backend
+    networks:
+      - authicer_net
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    env_file:
+      - .env
+
+  frontend:
+    container_name: authicer-frontend
+    image: authicer/frontend:latest
+    pull_policy: never
+    build: ./frontend
+    networks:
+      - authicer_net
+    volumes:
+      - frontend_dist:/dist:ro
+    restart: unless-stopped
+
+networks:
+  authicer_net:
+    driver: bridge
 
 volumes:
-  pgdata:
+  authicer_pgdata:
+  frontend_dist:

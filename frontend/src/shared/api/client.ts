@@ -1,3 +1,4 @@
+import { clearSession } from "@/shared/session";
 import type { ApiErrorResponse } from "./types";
 
 export class ApiError extends Error {
@@ -15,6 +16,14 @@ export class ApiError extends Error {
 }
 
 type FetchJsonOpts = RequestInit & { skipJson?: boolean };
+
+function handleForcedRedirect(code: string) {
+  if (code !== "USER_BANNED") return;
+  clearSession();
+  if (window.location.pathname !== "/banned") {
+    window.location.replace("/banned");
+  }
+}
 
 export async function fetchJson<T>(
   path: string,
@@ -45,6 +54,7 @@ export async function fetchJson<T>(
       }
       const parsed = errData as Partial<ApiErrorResponse> | null;
       if (parsed?.error?.message && parsed.error.code) {
+        handleForcedRedirect(parsed.error.code);
         throw new ApiError(res.status, {
           code: parsed.error.code,
           message: parsed.error.message,
@@ -77,6 +87,7 @@ export async function fetchJson<T>(
   if (!res.ok) {
     const err = data as Partial<ApiErrorResponse> | null;
     if (err?.error?.message && err.error.code) {
+      handleForcedRedirect(err.error.code);
       throw new ApiError(res.status, {
         code: err.error.code,
         message: err.error.message,

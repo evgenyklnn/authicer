@@ -142,6 +142,7 @@ export type AdminUsersResponse = {
 export type AdminBanRequest = {
   ban_reason: string;
   message: string;
+  time_ban: number;
 };
 
 export type AdminBanResponse = {

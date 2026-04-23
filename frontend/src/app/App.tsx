@@ -9,6 +9,7 @@ import { OAuthSuccessPage } from "@/modules/auth/pages/OAuthSuccessPage";
 import { RecoverTotpPage } from "@/modules/auth/pages/RecoverTotpPage";
 import { RegisterPage } from "@/modules/auth/pages/RegisterPage";
 import { VerifyOtpPage } from "@/modules/auth/pages/VerifyOtpPage";
+import { BannedPage } from "@/modules/auth/pages/BannedPage";
 import { TotpSetupPage } from "@/modules/account/pages/TotpSetupPage";
 import { RequireAuth } from "@/shared/components/RequireAuth";
 import { SettingsMenuPage } from "@/modules/user/pages/SettingsMenuPage";
@@ -29,6 +30,7 @@ export default function App() {
           <Route path="/oauth/success" element={<OAuthSuccessPage />} />
           <Route path="/verify-otp" element={<VerifyOtpPage />} />
           <Route path="/recover-totp" element={<RecoverTotpPage />} />
+          <Route path="/banned" element={<BannedPage />} />
           <Route path="/totp-setup" element={<TotpSetupPage />} />
           <Route
             path="/app/settings"

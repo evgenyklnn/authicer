@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { banAdminUser, getAdminUsers, makeAdminUser, makeRegularUser, unbanAdminUser } from "@/shared/api/admin";
+import { banAdminUser, changeAdminUserRole, getAdminUsers, unbanAdminUser } from "@/shared/api/admin";
 import { getMe } from "@/shared/api/me";
 import { ApiErrorDisplay } from "@/shared/components/ApiErrorDisplay";
 import { getAccessToken } from "@/shared/session";
@@ -26,6 +26,8 @@ export function UsersPage() {
   const [users, setUsers] = useState<AdminUserOut[]>([]);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [selectedUser, setSelectedUser] = useState<AdminUserOut | null>(null);
+  const [banReason, setBanReason] = useState("");
+  const [banDuration, setBanDuration] = useState("60");
 
   async function refresh() {
     if (!token) return;
@@ -67,6 +69,12 @@ export function UsersPage() {
 
   const selectedIsAdmin = selectedUser?.role === "admin";
   const selectedActionBusy = actionBusyId === selectedUser?.id;
+
+  useEffect(() => {
+    if (!selectedUser) return;
+    setBanReason("");
+    setBanDuration("60");
+  }, [selectedUser]);
 
   if (!token) return null;
   if (authorized === false) return <Navigate to="/app/settings" replace />;
@@ -159,6 +167,35 @@ export function UsersPage() {
               </div>
             </dl>
 
+            {selectedUser.is_active ? (
+              <div style={{ marginTop: "1rem" }}>
+                <div className="dc-field">
+                  <label htmlFor="ban-reason">Ban reason</label>
+                  <input
+                    id="ban-reason"
+                    className="dc-input"
+                    value={banReason}
+                    onChange={(e) => setBanReason(e.target.value)}
+                    disabled={selectedActionBusy}
+                    placeholder="Abuse, spam, policy violation..."
+                  />
+                </div>
+                <div className="dc-field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="ban-duration">Ban time (minutes)</label>
+                  <input
+                    id="ban-duration"
+                    className="dc-input"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={banDuration}
+                    onChange={(e) => setBanDuration(e.target.value)}
+                    disabled={selectedActionBusy}
+                  />
+                </div>
+              </div>
+            ) : null}
+
             <div className="dc-modal__actions">
               <button
                 type="button"
@@ -167,18 +204,28 @@ export function UsersPage() {
                 onClick={async () => {
                   const nextAction = selectedUser.is_active ? "ban" : "unban";
                   if (!window.confirm(`${nextAction === "ban" ? "Ban" : "Unban"} user ${selectedUser.email}?`)) return;
+                  const parsedBanDuration = Number.parseInt(banDuration, 10);
+                  if (selectedUser.is_active && (!banReason.trim() || Number.isNaN(parsedBanDuration) || parsedBanDuration <= 0)) {
+                    setErr(new Error("Ban reason and positive ban time are required."));
+                    return;
+                  }
                   setErr(null);
                   setOkMsg(null);
                   setActionBusyId(selectedUser.id);
                   try {
                     if (selectedUser.is_active) {
                       await banAdminUser(token, selectedUser.id, {
-                        ban_reason: "Admin panel action",
+                        ban_reason: banReason.trim(),
                         message: "User was banned by an administrator.",
+                        time_ban: parsedBanDuration,
                       });
                       setOkMsg(`User ${selectedUser.email} banned.`);
                     } else {
-                      await unbanAdminUser(token, selectedUser.id);
+                      await unbanAdminUser(token, selectedUser.id, {
+                        ban_reason: "",
+                        message: "User was unbanned by an administrator.",
+                        time_ban: 0,
+                      });
                       setOkMsg(`User ${selectedUser.email} unbanned.`);
                     }
                     setSelectedUser(null);
@@ -203,13 +250,12 @@ export function UsersPage() {
                   setOkMsg(null);
                   setActionBusyId(selectedUser.id);
                   try {
-                    if (selectedIsAdmin) {
-                      await makeRegularUser(token, selectedUser.id);
-                      setOkMsg(`User ${selectedUser.email} changed to user.`);
-                    } else {
-                      await makeAdminUser(token, selectedUser.id);
-                      setOkMsg(`User ${selectedUser.email} changed to admin.`);
-                    }
+                    await changeAdminUserRole(token, selectedUser.id, {
+                      ban_reason: "Admin panel action",
+                      message: `User role changed to ${selectedIsAdmin ? "user" : "admin"}.`,
+                      time_ban: 0,
+                    });
+                    setOkMsg(`User ${selectedUser.email} changed to ${selectedIsAdmin ? "user" : "admin"}.`);
                     setSelectedUser(null);
                     await refresh();
                   } catch (e) {

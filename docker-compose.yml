@@ -63,10 +63,6 @@ services:
       retries: 3
       start_period: 10s
 
-networks:
-  authicer_net:
-    driver: bridge
-
   redis:
     image: redis:7-alpine
     container_name: authicer-redis
@@ -78,6 +74,10 @@ networks:
       interval: 5s
       timeout: 3s
       retries: 5
+
+networks:
+  authicer_net:
+    driver: bridge
 
 volumes:
   authicer_pgdata:

@@ -6,6 +6,7 @@ from pyotp import TOTP, random_base32
 
 from app.models.user import User
 from app.core.exceptions import AppError
+from app.core.user_access import ensure_user_not_banned
 from app.core.security import (
     create_access_token, 
     get_id_from_token, 
@@ -33,6 +34,11 @@ def setup_totp(db: Session, access_token: str) -> tuple[str, list[str], str]:
             "User not found.",
             400,
         )
+    should_reset_ban = ensure_user_not_banned(user.is_active, user.ban_until)
+    if should_reset_ban:
+        user.is_active = True
+        user.ban_until = None
+        db.commit()
     if user.totp_secret is not None:
         raise AppError(
             "TOTP_ALREADY_SETUP",
@@ -73,6 +79,11 @@ def get_totp_user(db: Session, token: str) -> User:
             "User not found.",
             400,
         )
+    should_reset_ban = ensure_user_not_banned(user.is_active, user.ban_until)
+    if should_reset_ban:
+        user.is_active = True
+        user.ban_until = None
+        db.commit()
     if (not user.two_factor_enabled
         or user.totp_secret is None):
         raise AppError(

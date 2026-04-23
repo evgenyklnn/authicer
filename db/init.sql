@@ -4,9 +4,11 @@ CREATE TABLE users (
     id UUID PRIMARY KEY,
     email VARCHAR(320) NOT NULL,
     password_hash VARCHAR(255),
+    ip_address VARCHAR(255),
     role user_role NOT NULL DEFAULT 'user'::user_role,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     is_active BOOLEAN NOT NULL DEFAULT true,
+    ban_until TIMESTAMPTZ,
     two_factor_enabled BOOLEAN NOT NULL DEFAULT false,
     totp_secret VARCHAR(255),
     recovery_codes TEXT
@@ -36,7 +38,7 @@ CREATE TABLE devices (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL,
     api_key_id UUID NOT NULL,
-    fingerprint_hash BYTEA NOT NULL,          -- SHA-256 hash (32 bytes)
+    fingerprint_hash BYTEA NOT NULL,
     status device_status NOT NULL DEFAULT 'PENDING',
     pending_expires_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -53,7 +55,7 @@ CREATE INDEX ix_devices_pending_expires_at ON devices(pending_expires_at);
 CREATE TABLE challenges (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     device_id UUID NOT NULL,
-    challenge BYTEA NOT NULL,                 -- 32 bytes random challenge
+    challenge BYTEA NOT NULL,
     expires_at TIMESTAMPTZ NOT NULL,
     used BOOLEAN NOT NULL DEFAULT false,
     FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE
@@ -62,3 +64,20 @@ CREATE TABLE challenges (
 CREATE INDEX ix_challenges_device_id ON challenges(device_id);
 CREATE INDEX ix_challenges_expires_at ON challenges(expires_at);
 CREATE INDEX ix_challenges_used ON challenges(used);
+
+CREATE TYPE notification_type AS ENUM ('info', 'warning', 'critical', 'admin');
+
+CREATE TABLE incidents (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL,
+    incident_type VARCHAR(100) NOT NULL,
+    weight INTEGER NOT NULL,
+    timestamp TIMESTAMPTZ NOT NULL DEFAULT now(),
+    notification_type notification_type NOT NULL,
+    message VARCHAR(100),
+    details JSONB,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_incidents_user_id ON incidents(user_id);
+CREATE INDEX ix_incidents_timestamp ON incidents(timestamp);

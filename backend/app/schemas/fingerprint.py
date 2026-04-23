@@ -31,6 +31,7 @@ class FingerprintRegisterResponse(BaseModel):
 
 class FingerprintChallengeRequest(BaseModel):
     app_id: str
+    email: str
     fingerprint: str
 
 class FingerprintChallengeResponse(BaseModel):

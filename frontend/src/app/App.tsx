@@ -9,11 +9,13 @@ import { OAuthSuccessPage } from "@/modules/auth/pages/OAuthSuccessPage";
 import { RecoverTotpPage } from "@/modules/auth/pages/RecoverTotpPage";
 import { RegisterPage } from "@/modules/auth/pages/RegisterPage";
 import { VerifyOtpPage } from "@/modules/auth/pages/VerifyOtpPage";
+import { BannedPage } from "@/modules/auth/pages/BannedPage";
 import { TotpSetupPage } from "@/modules/account/pages/TotpSetupPage";
 import { RequireAuth } from "@/shared/components/RequireAuth";
 import { SettingsMenuPage } from "@/modules/user/pages/SettingsMenuPage";
 import { ApiKeysPage } from "@/modules/user/pages/ApiKeysPage";
 import { DevicesPage } from "@/modules/user/pages/DevicesPage";
+import { UsersPage } from "@/modules/user/pages/UsersPage";
 
 export default function App() {
   return (
@@ -28,6 +30,7 @@ export default function App() {
           <Route path="/oauth/success" element={<OAuthSuccessPage />} />
           <Route path="/verify-otp" element={<VerifyOtpPage />} />
           <Route path="/recover-totp" element={<RecoverTotpPage />} />
+          <Route path="/banned" element={<BannedPage />} />
           <Route path="/totp-setup" element={<TotpSetupPage />} />
           <Route
             path="/app/settings"
@@ -50,6 +53,14 @@ export default function App() {
             element={
               <RequireAuth>
                 <DevicesPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/admin/users"
+            element={
+              <RequireAuth>
+                <UsersPage />
               </RequireAuth>
             }
           />

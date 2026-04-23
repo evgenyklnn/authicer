@@ -7,18 +7,47 @@ from app.models.user import User
 from app.models.key import ApiKey
 from app.models.challenge import Challenge
 from app.core.exceptions import AppError
+from app.core.user_access import ensure_user_not_banned
 from datetime import timedelta, datetime, timezone
 from app.core.security import generate_challenge, create_access_token, verify_signature, get_id_from_token
 from app.services.keys_service import update_key_last_used
+from app.services.notify_service import IncidentType, NotificationType, notify, get_ip_address, update_user_ip
 from app.models.device import Device
 
 MAX_TIME_ALIVE = timedelta(days=1)
 
-def _is_excist(db: Session, user_id: UUID) -> bool:
-    user = db.query(User).filter(
-        User.id == user_id,
-    ).first()
-    return user is not None
+def _get_authenticated_user(db: Session, authorization: str) -> User:
+    if not authorization.startswith("Bearer "):
+        raise AppError(
+            "INVALID_AUTH",
+            "Invalid authorization header",
+            401,
+        )
+
+    access_token = authorization[7:]
+    user_id = get_id_from_token(access_token)
+    if not user_id:
+        raise AppError(
+            "INVALID_TOKEN",
+            "Invalid or expired token.",
+            401,
+        )
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is None:
+        raise AppError(
+            "USER_NOT_FOUND",
+            "User not found",
+            401,
+        )
+
+    should_reset_ban = ensure_user_not_banned(user.is_active, user.ban_until)
+    if should_reset_ban:
+        user.is_active = True
+        user.ban_until = None
+        db.commit()
+
+    return user
 
 def _add_challenge_db(db: Session, challenge_bytes: bytes, device_id: UUID, ttl_minutes: int = 5) -> bool:
     try:
@@ -35,11 +64,18 @@ def _add_challenge_db(db: Session, challenge_bytes: bytes, device_id: UUID, ttl_
     except Exception:
         return False
 
-def fingerprint_check_device_status(db: Session, fingerprint: str, app_id: str) -> tuple[str, str, str | None]:
+def fingerprint_check_device_status(db: Session, email: str, fingerprint: str, ip: str) -> tuple[str, str, str | None]:
     fingerprint_hash = hashlib.sha256(fingerprint.encode('utf-8')).digest()
-    device = db.query(Device).filter(
-        Device.fingerprint_hash == fingerprint_hash
-    ).first()
+    email_norm = str(email).lower().strip()
+    device = (
+        db.query(Device)
+        .join(User, Device.user_id == User.id)
+        .filter(
+            Device.fingerprint_hash == fingerprint_hash,
+            User.email == email_norm,
+        )
+        .first()
+    )
     if not device:
         raise AppError("DEVICE_NOT_FOUND", "Device not registered", 404)
 
@@ -68,10 +104,19 @@ def fingerprint_check_device_status(db: Session, fingerprint: str, app_id: str) 
                 "API key not found",
                 401,
             )
+        should_reset_ban = ensure_user_not_banned(user.is_active, user.ban_until)
+        if should_reset_ban:
+            user.is_active = True
+            user.ban_until = None
+            db.commit()
+        ip_address = get_ip_address(db, user.id)
+        if ip_address and ip_address != ip:
+            notify(db, "Login from new IP address", NotificationType.WARNING, user.id, IncidentType.ACCOUNT_LOCKOUT, {"old_ip": ip_address, "new_ip": ip})
+            update_user_ip(db=db, user_id=user.id, ip=ip)
         token = create_access_token(user.id, user.email)
         return ("200", str(device.id), token, None)
 
-def fingerprint_verify_sign(db: Session, device_id: str, sign: str) -> tuple[str, str]:
+def fingerprint_verify_sign(db: Session, device_id: str, sign: str, ip: str) -> tuple[str, str]:
     device = db.query(Device).filter(
         Device.id == device_id,
     ).first()
@@ -116,6 +161,11 @@ def fingerprint_verify_sign(db: Session, device_id: str, sign: str) -> tuple[str
             "API key not found",
             401,
         )
+    should_reset_ban = ensure_user_not_banned(user.is_active, user.ban_until)
+    if should_reset_ban:
+        user.is_active = True
+        user.ban_until = None
+        db.commit()
 
     api_key = db.query(ApiKey).filter(
         ApiKey.id == device.api_key_id,
@@ -127,6 +177,7 @@ def fingerprint_verify_sign(db: Session, device_id: str, sign: str) -> tuple[str
     signature_b64 = sign
     
     if not verify_signature(api_key.public_key, message, signature_b64):
+        notify(db, "Failed fingerprint verification", NotificationType.WARNING, user.id, IncidentType.FINGERPRINT_VERIFICATION_FAILURE, {"msg": "Somebody tried to use a invalid fingerprint", "device_id": str(device.id)})
         raise AppError(
             "INVALID_SIGNATURE", 
             "Signature verification failed", 
@@ -139,6 +190,10 @@ def fingerprint_verify_sign(db: Session, device_id: str, sign: str) -> tuple[str
     db.commit()
 
     update_key_last_used(db, key_id=api_key.id)
+    ip_address = get_ip_address(db, user.id)
+    if ip_address and ip_address != ip:
+        notify(db, "Login from new IP address", NotificationType.WARNING, user.id, IncidentType.ACCOUNT_LOCKOUT, {"old_ip": ip_address, "new_ip": ip})
+        update_user_ip(db=db, user_id=user.id, ip=ip)
     
     token = create_access_token(user.id, user.email)
     return "200", token
@@ -200,24 +255,10 @@ def fingerprint_register_device(db: Session, user_id: str, app_id: str, fingerpr
     )
 
 def fingerprint_get_devices(db: Session, authorization: str):
-    if not authorization.startswith("Bearer "):
-        raise AppError(
-            "INVALID_AUTH",
-            "Invalid authorization header",
-            401,
-        )
-
-    access_token = authorization[7:]
-    user_id = get_id_from_token(access_token)
-    if(not (user_id and _is_excist(db, user_id))):
-        raise AppError(
-            "USER_NOT_FOUND",
-            "User not found",
-            401,
-        )
+    user = _get_authenticated_user(db, authorization)
 
     try:
-        devices_db = db.query(Device).filter(Device.user_id == user_id).all()
+        devices_db = db.query(Device).filter(Device.user_id == user.id).all()
         devices_out = []
         for device in devices_db:
             device_out = DeviceOut(
@@ -241,21 +282,7 @@ def fingerprint_get_devices(db: Session, authorization: str):
         )
 
 def fingerprint_service_delete_device(db: Session, device_id: UUID, authorization: str):
-    if not authorization.startswith("Bearer "):
-        raise AppError(
-            "INVALID_AUTH",
-            "Invalid authorization header",
-            401,
-        )
-
-    access_token = authorization[7:]
-    user_id = get_id_from_token(access_token)
-    if(not (user_id and _is_excist(db, user_id))):
-        raise AppError(
-            "USER_NOT_FOUND",
-            "User not found",
-            401,
-        )
+    user = _get_authenticated_user(db, authorization)
     
     device = db.query(Device).filter(Device.id == device_id).first()
     if not device:
@@ -265,14 +292,16 @@ def fingerprint_service_delete_device(db: Session, device_id: UUID, authorizatio
             404,
         )
     
-    if device.user_id != user_id:
+    if device.user_id != user.id:
+        notify(db, "Attempt to delete another user's device",NotificationType.WARNING, device.user_id, IncidentType.FOREIGN_DEVICE_DELETE_ATTEMPT, {"attempted_by_user_id": str(user.id), "device_id": str(device.id)},)
         raise AppError(
             "FORBIDDEN",
             "You do not own this device",
             403,
         )
 
-    db.query(Challenge).filter(Challenge.device_id == device.id).delete(synchronize_session=False)
+    challenge = db.query(Challenge).filter(Challenge.device_id == device.id).first()
+    db.delete(challenge)
     db.delete(device)
     db.commit()
     return "200", "Device deleted successfully"

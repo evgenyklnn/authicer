@@ -90,6 +90,7 @@ export type FingerprintVerifyResponse = {
 
 export type FingerprintChallengeRequest = {
   app_id: string;
+  email: string;
   fingerprint: string;
 };
 

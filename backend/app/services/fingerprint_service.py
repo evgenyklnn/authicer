@@ -64,11 +64,18 @@ def _add_challenge_db(db: Session, challenge_bytes: bytes, device_id: UUID, ttl_
     except Exception:
         return False
 
-def fingerprint_check_device_status(db: Session, fingerprint: str, ip: str) -> tuple[str, str, str | None]:
+def fingerprint_check_device_status(db: Session, email: str, fingerprint: str, ip: str) -> tuple[str, str, str | None]:
     fingerprint_hash = hashlib.sha256(fingerprint.encode('utf-8')).digest()
-    device = db.query(Device).filter(
-        Device.fingerprint_hash == fingerprint_hash
-    ).first()
+    email_norm = str(email).lower().strip()
+    device = (
+        db.query(Device)
+        .join(User, Device.user_id == User.id)
+        .filter(
+            Device.fingerprint_hash == fingerprint_hash,
+            User.email == email_norm,
+        )
+        .first()
+    )
     if not device:
         raise AppError("DEVICE_NOT_FOUND", "Device not registered", 404)
 

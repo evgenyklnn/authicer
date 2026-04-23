@@ -65,6 +65,11 @@ export function LoginPage() {
   }
 
   async function onDeviceStart() {
+    const emailTrimmed = email.trim();
+    if (!emailTrimmed) {
+      setErr(new Error("Email is required for device login."));
+      return;
+    }
     setErr(null);
     setDevicePending(null);
     setDeviceLoading(true);
@@ -73,7 +78,7 @@ export function LoginPage() {
       const result = await fp.get();
       const fingerprint = result.visitorId;
 
-      const res = await deviceChallenge({ app_id: APP_ID, fingerprint });
+      const res = await deviceChallenge({ app_id: APP_ID, email: emailTrimmed, fingerprint });
       if (res.status === "200") {
         if (!res.token) throw new Error("Server returned status=200 without token.");
         setAccessToken(res.token);
@@ -171,7 +176,14 @@ export function LoginPage() {
         <Link to="/oauth" className="dc-btn dc-btn-ghost" style={{ flex: 1, textAlign: "center" }}>
           OAuth
         </Link>
-        <button type="button" className="dc-btn dc-btn-ghost" style={{ flex: 1 }} onClick={onDeviceStart} disabled={deviceLoading || loading}>
+        <button
+          type="button"
+          className="dc-btn dc-btn-ghost"
+          style={{ flex: 1 }}
+          onClick={onDeviceStart}
+          disabled={deviceLoading || loading || !email.trim()}
+          title={!email.trim() ? "Enter your email first to use device login." : "Log in with a registered device."}
+        >
           {deviceLoading ? <span className="dc-spinner" aria-hidden /> : null}
           {deviceLoading ? "Checking..." : "Device"}
         </button>

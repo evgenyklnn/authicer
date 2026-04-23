@@ -23,7 +23,7 @@ def get_ip(request: Request) -> str:
 
 @router.post("/device-challenge", response_model=FingerprintChallengeResponse)
 def fingerprint_device_challenge(body: FingerprintChallengeRequest, db: DbSession, request: Request) -> FingerprintChallengeResponse:
-    status, device_id, token, challenge = fingerprint_check_device_status(db, body.fingerprint, get_ip(request=request))
+    status, device_id, token, challenge = fingerprint_check_device_status(db, body.email, body.fingerprint, get_ip(request=request))
     return FingerprintChallengeResponse(status=status, device_id=device_id, token=token, challenge=challenge)
 
 @router.post("/device-verify", response_model=FingerprintVerifyResponse)

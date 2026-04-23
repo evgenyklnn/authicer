@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.user import UserRole
 
@@ -20,7 +20,8 @@ class UserOut(BaseModel):
 
 class AdminUserBanRequest(BaseModel):
     ban_reason: str
-    message: str
+    message: str = ""
+    time_ban: int = Field(default=0, ge=0)
 
 
 class AdminUserBanResponse(BaseModel):

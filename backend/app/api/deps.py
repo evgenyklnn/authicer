@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError
 from app.core.security import get_id_from_token
+from app.core.user_access import ensure_user_not_banned
 from app.db.session import get_db
 from app.models.user import User
 
@@ -28,8 +29,15 @@ def get_current_user(
         raise AppError("INVALID_TOKEN", "Invalid or expired token.", 401)
 
     user = db.get(User, user_id)
-    if user is None or not user.is_active:
+    if user is None:
         raise AppError("USER_NOT_FOUND", "User not found.", 401)
+
+    should_reset_ban = ensure_user_not_banned(user.is_active, user.ban_until)
+    if should_reset_ban:
+        user.is_active = True
+        user.ban_until = None
+        db.commit()
+
     return user
 
 

@@ -5,14 +5,42 @@ from app.models.key import ApiKey
 from app.models.user import User
 from app.schemas.keys import ApiKeyOut
 from app.core.exceptions import AppError
+from app.core.user_access import ensure_user_not_banned
 from datetime import datetime
 from app.core.security import get_id_from_token, generate_keys
 
-def _is_excist(db: Session, user_id: UUID) -> bool:
-    user = db.query(User).filter(
-        User.id == user_id,
-    ).first()
-    return user is not None
+def _get_authenticated_user(db: Session, authorization: str) -> User:
+    if not authorization.startswith("Bearer "):
+        raise AppError(
+            "INVALID_AUTH",
+            "Invalid authorization header",
+            401,
+        )
+
+    access_token = authorization[7:]
+    user_id = get_id_from_token(access_token)
+    if not user_id:
+        raise AppError(
+            "INVALID_TOKEN",
+            "Invalid or expired token.",
+            401,
+        )
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is None:
+        raise AppError(
+            "USER_NOT_FOUND",
+            "User not found",
+            401,
+        )
+
+    should_reset_ban = ensure_user_not_banned(user.is_active, user.ban_until)
+    if should_reset_ban:
+        user.is_active = True
+        user.ban_until = None
+        db.commit()
+
+    return user
 
 def update_key_last_used(db: Session, key_id: UUID):
     db.query(ApiKey).filter(ApiKey.id == key_id).update({"last_used_at": datetime.utcnow()})
@@ -33,24 +61,10 @@ def add_key_to_db(db: Session, user_id: int, name: str, public_key_bytes: bytes)
     return new_key
 
 def keys_service_create(db: Session, authorization: str, name: str) -> tuple[str, ApiKeyOut, str]:
-    if not authorization.startswith("Bearer "):
-        raise AppError(
-            "INVALID_AUTH",
-            "Invalid authorization header",
-            401,
-        )
-
-    access_token = authorization[7:]
-    user_id = get_id_from_token(access_token)
-    if(not (user_id and _is_excist(db, user_id))):
-        raise AppError(
-            "USER_NOT_FOUND",
-            "User not found",
-            401,
-        )
+    user = _get_authenticated_user(db, authorization)
     
     public_key_bytes, secret_key_b64  = generate_keys()
-    api_key = add_key_to_db(db, user_id, name, public_key_bytes)
+    api_key = add_key_to_db(db, user.id, name, public_key_bytes)
     
     key_out = ApiKeyOut(
         id=api_key.id,
@@ -64,25 +78,11 @@ def keys_service_create(db: Session, authorization: str, name: str) -> tuple[str
 
 
 def keys_service_get(db: Session, authorization: str) -> tuple[str, list[ApiKeyOut]]:
-    if not authorization.startswith("Bearer "):
-        raise AppError(
-            "INVALID_AUTH",
-            "Invalid authorization header",
-            401,
-        )
-
-    access_token = authorization[7:]
-    user_id = get_id_from_token(access_token)
-    if(not (user_id and _is_excist(db, user_id))):
-        raise AppError(
-            "USER_NOT_FOUND",
-            "User not found",
-            401,
-        )
+    user = _get_authenticated_user(db, authorization)
     
     try:
         db_keys = db.query(ApiKey).filter(
-            ApiKey.user_id == user_id,
+            ApiKey.user_id == user.id,
             ApiKey.revoked_at.is_(None)
         ).all()
         
@@ -105,25 +105,11 @@ def keys_service_get(db: Session, authorization: str) -> tuple[str, list[ApiKeyO
             )
 
 def keys_service_revoke(db: Session, key_id: UUID, authorization: str) -> tuple[str, str]:
-    if not authorization.startswith("Bearer "):
-        raise AppError(
-            "INVALID_AUTH",
-            "Invalid authorization header",
-            401,
-        )
-
-    access_token = authorization[7:]
-    user_id = get_id_from_token(access_token)
-    if(not (user_id and _is_excist(db, user_id))):
-        raise AppError(
-            "USER_NOT_FOUND",
-            "User not found",
-            401,
-        )
+    user = _get_authenticated_user(db, authorization)
 
     key = db.query(ApiKey).filter(
         ApiKey.id == key_id,
-        ApiKey.user_id == user_id,
+        ApiKey.user_id == user.id,
         ApiKey.revoked_at.is_(None)
     ).first()
     if not key:

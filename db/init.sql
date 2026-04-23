@@ -8,6 +8,7 @@ CREATE TABLE users (
     role user_role NOT NULL DEFAULT 'user'::user_role,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     is_active BOOLEAN NOT NULL DEFAULT true,
+    ban_until TIMESTAMPTZ,
     two_factor_enabled BOOLEAN NOT NULL DEFAULT false,
     totp_secret VARCHAR(255),
     recovery_codes TEXT

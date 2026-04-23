@@ -34,6 +34,7 @@ class User(Base):
         DateTime(timezone=True), nullable=False, default=_utc_now
     )
     is_active: Mapped[bool] = mapped_column(Boolean(), nullable=False, default=True)
+    ban_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     two_factor_enabled: Mapped[bool] = mapped_column(Boolean(), nullable=False, default=False)
     totp_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
     recovery_codes: Mapped[list[str] | None] = mapped_column(String(), nullable=True)  # list of hashed reserve codes for TOTP

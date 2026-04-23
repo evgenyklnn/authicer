@@ -1,25 +1,20 @@
-# Build stage
-FROM node:20-alpine AS builder
+# Stage 1: Build frontend assets
+FROM node:20-alpine AS frontend-builder
 
 WORKDIR /app
-
-# Copy package files
-COPY package.json package-lock.json ./
-
-# Install dependencies with npm ci (более надежно для CI/CD)
+COPY ./package.json ./package-lock.json ./
 RUN npm ci
+COPY ./ ./
+RUN npm run build   # результат в /app/dist
 
-# Copy source code
-COPY . .
+# Stage 2: Serve with Nginx
+FROM nginxinc/nginx-unprivileged:alpine-slim
 
-# Build application
-RUN npm run build
+# Copy built frontend assets to Nginx's default html directory
+COPY --from=frontend-builder /app/dist /usr/share/nginx/html
 
-# Production stage - минимальный образ только для хранения артефактов
-FROM alpine:latest
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+    CMD wget -qO- http://localhost:8080/health || exit 1
 
-# Копируем собранные файлы
-COPY --from=builder /app/dist /dist
-
-# Просто ждем - сервирование через главный nginx
-CMD ["tail", "-f", "/dev/null"]
+EXPOSE 8080 8443
+CMD ["nginx", "-g", "daemon off;"]

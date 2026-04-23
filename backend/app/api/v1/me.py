@@ -18,7 +18,7 @@ router = APIRouter()
 
 @router.get("/me", response_model=MeResponse)
 def get_me(user: CurrentUser) -> MeResponse:
-    """Return profile/settings snapshot for the current authenticated user"""
+    """Return profile/settings snapshot for current authenticated user."""
     return MeResponse(
         id=user.id,
         email=user.email,
@@ -31,7 +31,7 @@ def get_me(user: CurrentUser) -> MeResponse:
 
 @router.post("/me/password", status_code=204)
 def update_password(body: ChangePasswordRequest, db: DbSession, user: CurrentUser) -> None:
-    """Change password for current user after validating current password"""
+    """Change password for current user after validating current password."""
     change_password(user, body.current_password, body.new_password)
     db.add(user)
     db.commit()
@@ -40,7 +40,7 @@ def update_password(body: ChangePasswordRequest, db: DbSession, user: CurrentUse
 
 @router.post("/me/avatar", status_code=204)
 async def upload_avatar(db: DbSession, user: CurrentUser, file: UploadFile = File(...)) -> None:
-    """Upload and replace current user avatar (JPEG/PNG/WEBP)"""
+    """Upload and replace current user avatar (JPEG/PNG/WEBP)."""
     raw = await file.read()
     ext = validate_avatar_upload(file.content_type, len(raw))
     save_avatar(user, raw, ext)
@@ -51,7 +51,7 @@ async def upload_avatar(db: DbSession, user: CurrentUser, file: UploadFile = Fil
 
 @router.get("/me/avatar")
 def get_avatar(user: CurrentUser) -> FileResponse:
-    """Return current user avatar file"""
+    """Return avatar file for current authenticated user."""
     path = avatar_path_for(str(user.id))
     if path is None:
         raise AppError("AVATAR_NOT_FOUND", "Avatar not found.", 404)
@@ -60,7 +60,7 @@ def get_avatar(user: CurrentUser) -> FileResponse:
 
 @router.delete("/me/avatar", status_code=204)
 def remove_avatar(user: CurrentUser) -> None:
-    """Delete current user avatar and fallback to default avatar behavior"""
+    """Delete current user avatar and fallback to default avatar behavior."""
     deleted = delete_avatar(user)
     if not deleted:
         raise AppError("AVATAR_NOT_FOUND", "Avatar not found.", 404)

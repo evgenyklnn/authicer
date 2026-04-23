@@ -1,3 +1,6 @@
+import logging
+from uuid import UUID
+
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -8,8 +11,24 @@ from app.models.user import User
 from app.schemas.auth import LoginRequest, RegisterRequest
 from app.services.notify_service import IncidentType, NotificationType, notify, update_user_ip, get_ip_address
 
+logger = logging.getLogger(__name__)
 
 signin_attemps = {}
+
+
+def _safe_notify(
+    db: Session,
+    message: str,
+    notify_type: NotificationType,
+    user_id: UUID,
+    incident_type: IncidentType,
+    details: dict | str,
+) -> None:
+    """Best-effort notifications: never break auth flow if notify pipeline fails."""
+    try:
+        notify(db, message, notify_type, user_id, incident_type, details)
+    except Exception as exc:
+        logger.warning("notify_failed: %s", type(exc).__name__)
 
 # register user with email and password and return User model
 def register_user(db: Session, data: RegisterRequest, ip: str) -> User:
@@ -31,20 +50,23 @@ def register_user(db: Session, data: RegisterRequest, ip: str) -> User:
             409,
         ) from None
     
-    notify(db, "New user registered", NotificationType.ADMIN, user.id, IncidentType.ACCOUNT_REGISTER, {"email": user.email})
+    _safe_notify(db, "New user registered", NotificationType.ADMIN, user.id, IncidentType.ACCOUNT_REGISTER, {"email": user.email})
     return user
 
 # login user with email and password and return JWT or raise AppError 401 with the same text (anti user-enumeration)
 def login_user(db: Session, data: LoginRequest, ip: str) -> tuple[str, str]:
-    token = try_login_token(db, data.email, data.password, ip)
-    if token is None:
+    login_data = try_login_token(db, data.email, data.password, ip)
+    if login_data is None:
         raise AppError(
             "INVALID_CREDENTIALS",
             "Invalid email or password.",
             401,
         )
-    update_user_ip(db, get_id_from_token(token=token), ip)
-    return token
+    access_token, token_type = login_data
+    user_id = get_id_from_token(token=access_token)
+    if user_id is not None:
+        update_user_ip(db, user_id, ip)
+    return access_token, token_type
 
 # try to login user with email and password and return JWT or None if user not found or password is incorrect
 def try_login_token(db: Session, email: str, password: str, ip: str) -> tuple[str, str] | None:
@@ -58,24 +80,23 @@ def try_login_token(db: Session, email: str, password: str, ip: str) -> tuple[st
     signin_attemps[user.id] += 1
     
     if (signin_attemps[user.id] > 5):
-        notify(db, "More than 5 login attempts", NotificationType.WARNING, user.id, IncidentType.EXCESSIVE_LOGIN_ATTEMPTS, "You are blocked for 10 minutes")
+        _safe_notify(db, "More than 5 login attempts", NotificationType.WARNING, user.id, IncidentType.EXCESSIVE_LOGIN_ATTEMPTS, "You are blocked for 10 minutes")
         # add block_user
         
     if (signin_attemps[user.id] > 10):
-        notify(db, "More than 5 login attempts", NotificationType.WARNING, user.id, IncidentType.EXCESSIVE_LOGIN_ATTEMPTS, "You are blocked for 30 minutes")
+        _safe_notify(db, "More than 5 login attempts", NotificationType.WARNING, user.id, IncidentType.EXCESSIVE_LOGIN_ATTEMPTS, "You are blocked for 30 minutes")
         # add block_user
         signin_attemps[user.id] = 0
 
     if not user.password_hash:
         return None
-    print(user.email, user.is_active)
     if not user.is_active:
         return None
     if not verify_password(password, user.password_hash):
         return None
     ip_address = get_ip_address(db, user.id)
     if ip_address and ip_address != ip:
-        notify(db, "Login from new IP address", NotificationType.WARNING, user.id, IncidentType.ACCOUNT_LOCKOUT, {"old_ip": ip_address, "new_ip": ip})
+        _safe_notify(db, "Login from new IP address", NotificationType.WARNING, user.id, IncidentType.ACCOUNT_LOCKOUT, {"old_ip": ip_address, "new_ip": ip})
         update_user_ip(db, user.id, ip)
     if user.two_factor_enabled:
         token_type = "refresh"

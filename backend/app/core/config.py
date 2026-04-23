@@ -32,5 +32,7 @@ class Settings(BaseSettings):
     email_password: str = ""
     smtp_host: str = "localhost"
     smtp_port: int = 1025
+    redis_url: str = "redis://localhost:6379/0"
+    rate_limit_enabled: bool = True
     
 settings = Settings()

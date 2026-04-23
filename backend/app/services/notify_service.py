@@ -1,10 +1,13 @@
 from uuid import UUID
+import logging
 from sqlalchemy.orm import Session
 from app.core.exceptions import AppError
 from app.models.incident import IncidentRecord
 from app.models.user import User
 from enum import Enum
 from app.core.notify import send_email
+
+logger = logging.getLogger(__name__)
 
 class IncidentType(str, Enum):
     DIFFERENT_IP = "different_ip"
@@ -49,13 +52,15 @@ class NotificationType(str, Enum):
     CRITICAL = "critical"
     ADMIN = "admin"
 
-def get_ip_address(db: Session, user_id: str) -> str:
+def get_ip_address(db: Session, user_id: UUID) -> str | None:
     user = db.get(User, user_id)
     if user is None:
         return None
     return user.ip_address
 
-def update_user_ip(db: Session, user_id: str, ip: str) -> None:
+def update_user_ip(db: Session, user_id: UUID | None, ip: str) -> None:
+    if user_id is None:
+        return
     user = db.get(User, user_id)
     if user:
         user.ip_address = ip
@@ -109,13 +114,10 @@ def notify(db: Session, message: str, notify_type: NotificationType, user_id: UU
     
     if (notify_type in (NotificationType.WARNING, NotificationType.CRITICAL)):
         if (not send_email(to_email=user.email, subject=f"Security Alert: {notify_type.value}", body=email_body)):
-            raise AppError(
-                "SERVER_ERROR",
-                "Fail send email",
-                500,
-            )
+            logger.warning("email_send_failed user=%s type=%s", user.email, notify_type.value)
     if notify_type == NotificationType.ADMIN:
         for email in admin_emails(db):
-            send_email(to_email=email, subject=f"Admin Notification: {notify_type.value}", body=email_body)
+            if not send_email(to_email=email, subject=f"Admin Notification: {notify_type.value}", body=email_body):
+                logger.warning("admin_email_send_failed to=%s type=%s", email, notify_type.value)
     return "200", risk_id
 

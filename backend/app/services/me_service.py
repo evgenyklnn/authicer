@@ -2,6 +2,7 @@ from pathlib import Path
 
 from app.core.config import settings
 from app.core.exceptions import AppError
+from app.core.http.uploads import validate_upload_constraints
 from app.core.security import hash_password, verify_password
 from app.models.user import User
 
@@ -45,15 +46,14 @@ def change_password(user: User, current_password: str, new_password: str) -> Non
 
 def validate_avatar_upload(content_type: str | None, size_bytes: int) -> str:
     """Validate avatar MIME/size and return normalized file extension"""
-    mime = (content_type or "").lower().strip()
-    if mime not in _EXT_BY_MIME:
-        raise AppError("UNSUPPORTED_MEDIA_TYPE", "Only JPEG, PNG and WEBP are allowed.", 415)
-    if size_bytes > settings.avatar_max_bytes:
-        raise AppError(
-            "PAYLOAD_TOO_LARGE",
-            f"Avatar file is too large. Max size: {settings.avatar_max_bytes} bytes.",
-            413,
-        )
+    mime = validate_upload_constraints(
+        content_type=content_type,
+        size_bytes=size_bytes,
+        max_bytes=settings.avatar_max_bytes,
+        allowed_mime=set(_EXT_BY_MIME.keys()),
+        unsupported_message="Only JPEG, PNG and WEBP are allowed.",
+        too_large_message="Avatar file is too large.",
+    )
     return _EXT_BY_MIME[mime]
 
 

@@ -52,5 +52,7 @@ python -m venv .venv
 - Регистрация: `POST /api/v1/auth/register` — тело `{"email":"...","password":"..."}`  
   Пароль: минимум 8 символов, минимум одна буква и одна цифра. Хэш: **bcrypt** (пакет `bcrypt`), число раундов (cost) — **`BCRYPT_ROUNDS`** в `.env` (по умолчанию 12), см. `app/core/config.py` и `app/core/security.py`.
 - Вход: `POST /api/v1/auth/login` — при неверных данных **одинаковый** ответ `401` / `INVALID_CREDENTIALS` (защита от перечисления пользователей).
+- Загрузки файлов: обработку ошибок `413` и `415` сейчас выполняет **приложение** (единый JSON-формат с `code/message/requestId`).  
+  Для аватара действует whitelist MIME: `image/jpeg`, `image/png`, `image/webp`; при превышении лимита возвращается явное сообщение "file is too large".
 
 Формат ошибок и таблица кодов HTTP: **`docs/api-errors.md`**.

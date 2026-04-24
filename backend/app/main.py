@@ -35,6 +35,10 @@ async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
 @app.exception_handler(StarletteHTTPException)
 async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
     request_id = getattr(request.state, "request_id", new_request_id())
+    if exc.status_code == 413:
+        return error_json(413, "PAYLOAD_TOO_LARGE", "Uploaded file is too large.", request_id)
+    if exc.status_code == 415:
+        return error_json(415, "UNSUPPORTED_MEDIA_TYPE", "Unsupported file type.", request_id)
     code = f"HTTP_{exc.status_code}"
     detail = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
     return error_json(exc.status_code, code, detail, request_id)

@@ -2,8 +2,8 @@ from fastapi import APIRouter
 from fastapi.responses import RedirectResponse
 
 from app.api.deps import DbSession
+from app.core.config import settings
 from app.core.exceptions import AppError
-from app.schemas.auth import LoginResponse
 from app.services.oauth_service import build_authorize_redirect_url, complete_oauth_login
 
 router = APIRouter()
@@ -23,8 +23,8 @@ def oauth_callback(
     state: str | None = None,
     error: str | None = None,
     error_description: str | None = None,
-) -> LoginResponse:
-    """Complete OAuth callback and return app JWT in login response shape."""
+) -> RedirectResponse:
+    """Complete OAuth callback and redirect to frontend with token in hash."""
     if error:
         msg = error_description or error
         raise AppError(
@@ -39,4 +39,12 @@ def oauth_callback(
             400,
         )
     token = complete_oauth_login(db, code, state)
-    return LoginResponse(access_token=token, token_type="bearer")
+    base = settings.oauth_success_redirect_url.strip()
+    if not base:
+        raise AppError(
+            "OAUTH_NOT_CONFIGURED",
+            "OAUTH_SUCCESS_REDIRECT_URL is not set.",
+            503,
+        )
+    sep = "&" if "#" in base else "#"
+    return RedirectResponse(f"{base}{sep}access_token={token}&token_type=bearer", status_code=302)

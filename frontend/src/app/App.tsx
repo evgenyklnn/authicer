@@ -13,6 +13,7 @@ import { BannedPage } from "@/modules/auth/pages/BannedPage";
 import { TotpSetupPage } from "@/modules/account/pages/TotpSetupPage";
 import { RequireAuth } from "@/shared/components/RequireAuth";
 import { SettingsMenuPage } from "@/modules/user/pages/SettingsMenuPage";
+import { SettingsPage } from "@/modules/user/pages/SettingsPage";
 import { ApiKeysPage } from "@/modules/user/pages/ApiKeysPage";
 import { DevicesPage } from "@/modules/user/pages/DevicesPage";
 import { UsersPage } from "@/modules/user/pages/UsersPage";
@@ -37,6 +38,14 @@ export default function App() {
             element={
               <RequireAuth>
                 <SettingsMenuPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/app/settings/profile"
+            element={
+              <RequireAuth>
+                <SettingsPage />
               </RequireAuth>
             }
           />

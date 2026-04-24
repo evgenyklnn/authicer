@@ -7,6 +7,10 @@ export function SettingsMenuPage() {
       <p className="dc-sub">Manage account security and API access.</p>
 
       <div className="dc-menu-grid" role="list">
+        <Link to="/app/settings/profile" className="dc-menu-item" role="listitem">
+          <div className="dc-menu-item__title">Profile</div>
+          <div className="dc-menu-item__sub">Edit avatar and password</div>
+        </Link>
         <Link to="/devices" className="dc-menu-item" role="listitem">
           <div className="dc-menu-item__title">Devices</div>
           <div className="dc-menu-item__sub">Fingerprint registration</div>

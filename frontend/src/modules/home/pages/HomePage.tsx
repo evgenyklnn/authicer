@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getAccessToken } from "@/shared/session";
 import { readJwtEmail } from "@/shared/jwt";
@@ -5,6 +6,58 @@ import { readJwtEmail } from "@/shared/jwt";
 export function HomePage() {
   const token = getAccessToken();
   const email = token ? readJwtEmail(token) : null;
+  const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(null);
+  const [geoErr, setGeoErr] = useState<string | null>(null);
+  const [geoLoading, setGeoLoading] = useState(false);
+
+  useEffect(() => {
+    if (!token) return;
+    if (!("geolocation" in navigator)) {
+      setGeoErr("Geolocation is not supported in this browser.");
+      return;
+    }
+    let cancelled = false;
+    setGeoLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        if (cancelled) return;
+        setCoords({
+          lat: position.coords.latitude,
+          lon: position.coords.longitude,
+        });
+        setGeoErr(null);
+        setGeoLoading(false);
+      },
+      (err) => {
+        if (cancelled) return;
+        if (err.code === err.PERMISSION_DENIED) {
+          setGeoErr("Location access denied. Allow location in browser settings.");
+        } else {
+          setGeoErr("Unable to resolve current location.");
+        }
+        setGeoLoading(false);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 60000,
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  const mapSrc = useMemo(() => {
+    if (!coords) return null;
+    const delta = 0.02;
+    const left = coords.lon - delta;
+    const right = coords.lon + delta;
+    const top = coords.lat + delta;
+    const bottom = coords.lat - delta;
+    const marker = `${coords.lat},${coords.lon}`;
+    return `https://www.openstreetmap.org/export/embed.html?bbox=${left}%2C${bottom}%2C${right}%2C${top}&layer=mapnik&marker=${marker}`;
+  }, [coords]);
 
   if (!token) {
     return (
@@ -28,22 +81,43 @@ export function HomePage() {
   }
 
   return (
-    <div className="dc-card dc-hero">
-      <span className="dc-hero-eyebrow">Session</span>
-      <h1>You are signed in</h1>
-      <p className="dc-sub">
+    <div className="dc-card dc-hero dc-location">
+      <span className="dc-hero-eyebrow">Location</span>
+      <h1>Map and geolocation</h1>
+      <p className="dc-sub" style={{ marginBottom: "1rem" }}>
         {email ? (
           <>
-            Signed in as <strong>{email}</strong>.
+            Logged in as <strong>{email}</strong>. Current coordinates are shown below.
           </>
         ) : (
-          "Session active."
+          "Current coordinates are shown below."
         )}
       </p>
-      <p className="dc-muted-box" style={{ marginTop: 0, textAlign: "left" }}>
-        JWT is stored in <code>sessionStorage</code> for this tab only. Open{" "}
-        <Link to="/app/settings">Settings</Link> for profile and password, or{" "}
-        <Link to="/totp-setup">Security</Link> for authenticator-based 2FA.
+
+      <div className="dc-location-map-wrap" aria-live="polite">
+        {geoLoading ? <p className="dc-sub">Detecting your location...</p> : null}
+        {!geoLoading && geoErr ? <p className="dc-alert">{geoErr}</p> : null}
+        {!geoLoading && !geoErr && mapSrc ? (
+          <iframe
+            title="Current geolocation map"
+            src={mapSrc}
+            className="dc-location-map"
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+        ) : null}
+      </div>
+      {coords ? (
+        <p className="dc-muted-box" style={{ marginTop: "1rem", textAlign: "left" }}>
+          Latitude: <code>{coords.lat.toFixed(6)}</code>
+          <br />
+          Longitude: <code>{coords.lon.toFixed(6)}</code>
+        </p>
+      ) : null}
+      <p className="dc-hero-links">
+        <Link to="/app/settings/profile">Profile settings</Link>
+        {" · "}
+        <Link to="/totp-setup">2FA security</Link>
       </p>
     </div>
   );

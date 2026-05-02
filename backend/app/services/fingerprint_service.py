@@ -17,6 +17,13 @@ from app.models.device import Device
 
 MAX_TIME_ALIVE = timedelta(days=1)
 
+
+def _mark_user_logged_in(db: Session, user: User) -> None:
+    user.last_login_at = datetime.now(timezone.utc)
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
 def _get_authenticated_user(db: Session, authorization: str) -> User:
     if not authorization.startswith("Bearer "):
         raise AppError(
@@ -114,6 +121,7 @@ def fingerprint_check_device_status(db: Session, email: str, fingerprint: str, i
         if ip_address and ip_address != ip:
             notify(db, "Login from new IP address", NotificationType.WARNING, user.id, IncidentType.ACCOUNT_LOCKOUT, {"old_ip": ip_address, "new_ip": ip})
         save_user_ip(db=db, user_id=user.id, ip=ip)
+        _mark_user_logged_in(db, user)
         token = create_access_token(user.id, user.email, user.role)
         return ("200", str(device.id), token, None)
 
@@ -195,6 +203,7 @@ def fingerprint_verify_sign(db: Session, device_id: str, sign: str, ip: str) -> 
     if ip_address and ip_address != ip:
         notify(db, "Login from new IP address", NotificationType.WARNING, user.id, IncidentType.ACCOUNT_LOCKOUT, {"old_ip": ip_address, "new_ip": ip})
     save_user_ip(db=db, user_id=user.id, ip=ip)
+    _mark_user_logged_in(db, user)
     
     token = create_access_token(user.id, user.email, user.role)
     return "200", token

@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime, timezone
 from uuid import UUID
 
 from sqlalchemy import select
@@ -11,10 +12,18 @@ from app.models.user import User
 from app.schemas.auth import LoginRequest, RegisterRequest
 from app.services.ip_service import get_ip_address, save_user_ip
 from app.services.notify_service import IncidentType, NotificationType, notify
+from app.services.admin_service import admin_ban_user
 
 logger = logging.getLogger(__name__)
 
 signin_attemps = {}
+
+
+def _mark_user_logged_in(db: Session, user: User) -> None:
+    user.last_login_at = datetime.now(timezone.utc)
+    db.add(user)
+    db.commit()
+    db.refresh(user)
 
 
 def _safe_notify(
@@ -82,11 +91,11 @@ def try_login_token(db: Session, email: str, password: str, ip: str) -> tuple[st
     
     if (signin_attemps[user.id] > 5):
         _safe_notify(db, "More than 5 login attempts", NotificationType.WARNING, user.id, IncidentType.EXCESSIVE_LOGIN_ATTEMPTS, "You are blocked for 10 minutes")
-        # add block_user
+        admin_ban_user(db, user.id, "More than 5 login attempts", "More than 5 login attempts. You are blocked for 10 minutes", 10, True)
         
     if (signin_attemps[user.id] > 10):
         _safe_notify(db, "More than 5 login attempts", NotificationType.WARNING, user.id, IncidentType.EXCESSIVE_LOGIN_ATTEMPTS, "You are blocked for 30 minutes")
-        # add block_user
+        admin_ban_user(db, user.id, "More than 5 login attempts", "More than 5 login attempts. You are blocked for 30 minutes", 30, True)
         signin_attemps[user.id] = 0
 
     if not user.password_hash:
@@ -103,4 +112,5 @@ def try_login_token(db: Session, email: str, password: str, ip: str) -> tuple[st
         token_type = "refresh"
     else:
         token_type = "bearer"
+        _mark_user_logged_in(db, user)
     return create_access_token(user.id, user.email, user.role), token_type

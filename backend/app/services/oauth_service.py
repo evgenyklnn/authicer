@@ -236,4 +236,8 @@ def complete_oauth_login(db: Session, code: str, state: str) -> str:
     access_token = exchange_code(meta, client_id, client_secret, code)
     email = email_for_provider(provider_id, access_token)
     user = get_or_create_user(db, email)
+    user.last_login_at = datetime.now(timezone.utc)
+    db.add(user)
+    db.commit()
+    db.refresh(user)
     return create_access_token(user.id, user.email, user.role)

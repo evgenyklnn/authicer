@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from secrets import token_urlsafe
 
 from sqlalchemy.orm import Session
@@ -107,6 +108,10 @@ def verify_totp_code(db: Session, refresh_token: str, code: str) -> str:
             "Invalid TOTP code.",
             401,
         )
+    user.last_login_at = datetime.now(timezone.utc)
+    db.add(user)
+    db.commit()
+    db.refresh(user)
     return create_access_token(user.id, user.email, user.role)
 
 def check_recovery_code(user: User, code: str) -> None:
@@ -146,8 +151,10 @@ def recover_totp(db: Session, refresh_token: str, code: str) -> tuple[str, bool]
         user.totp_secret = None
         user.recovery_codes = None
     
+    user.last_login_at = datetime.now(timezone.utc)
     db.add(user)
     db.commit()
+    db.refresh(user)
     return create_access_token(user.id, user.email, user.role), user.two_factor_enabled
 
 def disable_totp(db: Session, access_token: str, code: str) -> None:

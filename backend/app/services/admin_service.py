@@ -1,12 +1,14 @@
 from datetime import datetime, timedelta, timezone
+from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError
+from app.models.incident import IncidentRecord
 from app.models.user import User, UserRole
-from app.schemas.admin import AdminIpLocationOut
+from app.schemas.admin import AdminIncidentOut, AdminIpLocationOut
 from app.services.ip_service import ensure_ip_coordinates, get_all_ip_records
-from app.services.notify_service import IncidentType, NotificationType, notify
+from app.services.notify_service import IncidentType, NotificationType, get_incidents, notify
 
 
 def admin_ban_user(
@@ -113,6 +115,7 @@ def admin_get_ip_locations(db: Session) -> list[AdminIpLocationOut]:
                 email=user.email,
                 role=user.role,
                 is_active=user.is_active,
+                last_login_at=user.last_login_at,
                 ip=enriched.ip,
                 country=enriched.country,
                 latitude=enriched.latitude,
@@ -121,3 +124,42 @@ def admin_get_ip_locations(db: Session) -> list[AdminIpLocationOut]:
         )
 
     return locations
+
+
+def admin_get_incidents(
+    db: Session,
+    *,
+    user_id: str | None = None,
+    incident_type: str | None = None,
+    notification_type: str | None = None,
+    limit: int = 100,
+) -> list[AdminIncidentOut]:
+    parsed_user_id: UUID | None = None
+    if user_id:
+        try:
+            parsed_user_id = UUID(user_id)
+        except ValueError as e:
+            raise AppError("INVALID_USER_ID", "Invalid user id.", 400) from e
+
+    incidents: list[IncidentRecord] = get_incidents(
+        db,
+        user_id=parsed_user_id,
+        incident_type=incident_type,
+        notification_type=notification_type,
+        limit=max(1, min(limit, 500)),
+    )
+    users_by_id = {user.id: user for user in db.query(User).all()}
+    return [
+        AdminIncidentOut(
+            id=incident.id,
+            user_id=incident.user_id,
+            email=users_by_id.get(incident.user_id).email if users_by_id.get(incident.user_id) else "Unknown user",
+            incident_type=incident.incident_type,
+            weight=incident.weight,
+            timestamp=incident.timestamp,
+            notification_type=incident.notification_type.value,
+            message=incident.message,
+            details=incident.details,
+        )
+        for incident in incidents
+    ]

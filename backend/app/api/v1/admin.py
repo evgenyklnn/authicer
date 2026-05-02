@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import DbSession, require_role
 from app.models.user import UserRole
-from app.schemas.admin import AdminIpLocationsResponse, AdminUserBanRequest, AdminUserBanResponse, AdminUserGetResponse
-from app.services.admin_service import admin_ban_user, admin_change_right_user, admin_get_ip_locations, admin_get_users
+from app.schemas.admin import AdminIncidentsResponse, AdminIpLocationsResponse, AdminUserBanRequest, AdminUserBanResponse, AdminUserGetResponse
+from app.services.admin_service import admin_ban_user, admin_change_right_user, admin_get_incidents, admin_get_ip_locations, admin_get_users
 
 router = APIRouter(dependencies=[Depends(require_role(UserRole.admin))])
 
@@ -41,3 +41,22 @@ def get_ip_locations(db: DbSession) -> AdminIpLocationsResponse:
     """List stored user IPs with map coordinates for the admin dashboard."""
     locations = admin_get_ip_locations(db=db)
     return AdminIpLocationsResponse(locations=locations)
+
+
+@router.get("/incidents", response_model=AdminIncidentsResponse, status_code=200)
+def get_admin_incidents(
+    db: DbSession,
+    user_id: str | None = Query(default=None),
+    incident_type: str | None = Query(default=None),
+    notification_type: str | None = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=500),
+) -> AdminIncidentsResponse:
+    """List incidents for the admin panel with optional filters."""
+    incidents = admin_get_incidents(
+        db=db,
+        user_id=user_id,
+        incident_type=incident_type,
+        notification_type=notification_type,
+        limit=limit,
+    )
+    return AdminIncidentsResponse(incidents=incidents)

@@ -13,6 +13,7 @@ class UserOut(BaseModel):
     email: str
     role: UserRole
     created_at: datetime
+    last_login_at: datetime | None
     is_active: bool
     two_factor_enabled: bool
 
@@ -34,6 +35,7 @@ class AdminIpLocationOut(BaseModel):
     email: str
     role: UserRole
     is_active: bool
+    last_login_at: datetime | None
     ip: str
     country: str | None
     latitude: float | None
@@ -46,3 +48,19 @@ class AdminUserGetResponse(BaseModel):
 
 class AdminIpLocationsResponse(BaseModel):
     locations: list[AdminIpLocationOut]
+
+
+class AdminIncidentOut(BaseModel):
+    id: UUID
+    user_id: UUID
+    email: str
+    incident_type: str
+    weight: int
+    timestamp: datetime
+    notification_type: str
+    message: str
+    details: dict | str | None
+
+
+class AdminIncidentsResponse(BaseModel):
+    incidents: list[AdminIncidentOut]

@@ -6,6 +6,7 @@ CREATE TABLE users (
     password_hash VARCHAR(255),
     role user_role NOT NULL DEFAULT 'user'::user_role,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_login_at TIMESTAMPTZ,
     is_active BOOLEAN NOT NULL DEFAULT true,
     ban_until TIMESTAMPTZ,
     two_factor_enabled BOOLEAN NOT NULL DEFAULT false,

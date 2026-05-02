@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { banAdminUser, changeAdminUserRole, getAdminIpLocations, getAdminUsers, unbanAdminUser } from "@/shared/api/admin";
+import { banAdminUser, changeAdminUserRole, getAdminIncidents, getAdminIpLocations, getAdminUsers, unbanAdminUser } from "@/shared/api/admin";
 import { ApiErrorDisplay } from "@/shared/components/ApiErrorDisplay";
 import { getAccessToken } from "@/shared/session";
-import type { AdminIpLocationOut, AdminUserOut } from "@/shared/api/types";
+import type { AdminIncidentOut, AdminIpLocationOut, AdminUserOut } from "@/shared/api/types";
 
 function maskHash(value?: string | null) {
   if (!value) return "Unavailable";
@@ -19,6 +19,19 @@ function shortId(value: string) {
 const FALLBACK_LATITUDE = -8;
 const FALLBACK_LONGITUDE = -140;
 
+function formatWhen(value?: string | null) {
+  if (!value) return "Never";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Unknown";
+  return new Intl.DateTimeFormat(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
 function formatCoordinates(latitude: number | null, longitude: number | null) {
   if (latitude == null || longitude == null) return "Coordinates unavailable";
   const ns = latitude >= 0 ? "N" : "S";
@@ -30,6 +43,20 @@ function isLocationRenderable(location: AdminIpLocationOut) {
   return location.latitude != null && location.longitude != null;
 }
 
+function prettyIncidentType(value: string) {
+  return value.replaceAll("_", " ");
+}
+
+function serializeDetails(value: Record<string, unknown> | string | null) {
+  if (value == null) return "No details";
+  if (typeof value === "string") return value;
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return "Unable to render details";
+  }
+}
+
 export function UsersPage() {
   const token = getAccessToken();
   const [loading, setLoading] = useState(true);
@@ -37,9 +64,14 @@ export function UsersPage() {
   const [okMsg, setOkMsg] = useState<string | null>(null);
   const [users, setUsers] = useState<AdminUserOut[]>([]);
   const [locations, setLocations] = useState<AdminIpLocationOut[]>([]);
+  const [incidents, setIncidents] = useState<AdminIncidentOut[]>([]);
+  const [incidentTypeFilter, setIncidentTypeFilter] = useState("");
+  const [incidentLevelFilter, setIncidentLevelFilter] = useState("");
+  const [incidentLimit, setIncidentLimit] = useState("100");
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [selectedUser, setSelectedUser] = useState<AdminUserOut | null>(null);
+  const [selectedIncident, setSelectedIncident] = useState<AdminIncidentOut | null>(null);
   const [banReason, setBanReason] = useState("");
   const [banDuration, setBanDuration] = useState("60");
 
@@ -51,16 +83,24 @@ export function UsersPage() {
     setErr(null);
     setLoading(true);
     try {
-      const [usersRes, locationsRes] = await Promise.all([
+      const parsedIncidentLimit = Number.parseInt(incidentLimit, 10);
+      const [usersRes, locationsRes, incidentsRes] = await Promise.all([
         getAdminUsers(token),
         getAdminIpLocations(token),
+        getAdminIncidents(token, {
+          incident_type: incidentTypeFilter || undefined,
+          notification_type: incidentLevelFilter || undefined,
+          limit: Number.isNaN(parsedIncidentLimit) ? 100 : parsedIncidentLimit,
+        }),
       ]);
       setUsers(usersRes.users ?? []);
       setLocations(locationsRes.locations ?? []);
+      setIncidents(incidentsRes.incidents ?? []);
     } catch (e) {
       setErr(e);
       setUsers([]);
       setLocations([]);
+      setIncidents([]);
     } finally {
       setLoading(false);
     }
@@ -76,7 +116,7 @@ export function UsersPage() {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [incidentLevelFilter, incidentLimit, incidentTypeFilter, token]);
 
   const rows = useMemo(() => {
     return [...users].sort((a, b) => a.email.localeCompare(b.email));
@@ -114,6 +154,9 @@ export function UsersPage() {
 
   const selectedIsAdmin = selectedUser?.role === "admin";
   const selectedActionBusy = actionBusyId === selectedUser?.id;
+  const uniqueIncidentTypes = useMemo(() => {
+    return [...new Set(incidents.map((incident) => incident.incident_type))].sort();
+  }, [incidents]);
 
   useEffect(() => {
     if (!selectedUser) return;
@@ -133,8 +176,8 @@ export function UsersPage() {
 
   return (
     <div className="dc-card">
-      <h1>IP map</h1>
-      <p className="dc-sub">Admin-only view of stored login IPs, plotted on a world map with a quick selector.</p>
+      <h1>Admin panel</h1>
+      <p className="dc-sub">Administrative overview of user access, latest sign-ins, account status, and saved login IPs.</p>
 
       {!token ? (
         <p className="dc-alert" role="status">
@@ -161,10 +204,10 @@ export function UsersPage() {
           <section className="dc-admin-map">
             <div className="dc-admin-map__hero">
               <div>
-                <span className="dc-hero-eyebrow">Admin geoview</span>
-                <h2 className="dc-settings-h2 dc-admin-map__title">Live footprint of known IP addresses</h2>
+                <span className="dc-hero-eyebrow">Administrative panel</span>
+                <h2 className="dc-settings-h2 dc-admin-map__title">Last login location</h2>
                 <p className="dc-sub dc-admin-map__sub">
-                  Every marker represents the latest saved IP for a user account. Select one from the list or click a marker to inspect it.
+                  Review the latest saved login IP for the selected account and compare it with user status and last sign-in activity.
                 </p>
               </div>
               <div className="dc-admin-map__stats">
@@ -235,6 +278,10 @@ export function UsersPage() {
 
                     <dl className="dc-settings-dl">
                       <div>
+                        <dt>Last login</dt>
+                        <dd>{formatWhen(selectedLocation.last_login_at)}</dd>
+                      </div>
+                      <div>
                         <dt>Country</dt>
                         <dd>{selectedLocation.country ?? "Unavailable"}</dd>
                       </div>
@@ -275,6 +322,7 @@ export function UsersPage() {
                       >
                         <strong>{location.country ?? "Unknown region"}</strong>
                         <span>{location.email}</span>
+                        <span>Last login: {formatWhen(location.last_login_at)}</span>
                         <code>{location.ip}</code>
                       </button>
                     );
@@ -285,10 +333,11 @@ export function UsersPage() {
           </section>
 
           <section className="dc-settings-section">
-            <h2 className="dc-settings-h2">User controls</h2>
+            <h2 className="dc-settings-h2">User management</h2>
             <div className="dc-key-table" role="table" aria-label="Users list">
               <div className="dc-key-table__head dc-key-table__head--users" role="row">
                 <div role="columnheader">ID</div>
+                <div role="columnheader">Last login</div>
                 <div role="columnheader">Status</div>
                 <div role="columnheader" aria-label="Actions" />
               </div>
@@ -296,6 +345,9 @@ export function UsersPage() {
                 <div className="dc-key-table__row dc-key-table__row--users" role="row" key={user.id}>
                   <div role="cell" title={user.id}>
                     <code className="dc-key-table__mono">{shortId(user.id)}</code>
+                  </div>
+                  <div role="cell">
+                    <span className="dc-admin-last-login">{formatWhen(user.last_login_at)}</span>
                   </div>
                   <div role="cell">
                     <span className={`dc-status-chip dc-status-chip--${user.is_active ? "active" : "pending"}`}>
@@ -314,6 +366,79 @@ export function UsersPage() {
                 </div>
               ))}
             </div>
+          </section>
+
+          <section className="dc-settings-section">
+            <div className="dc-admin-incidents__head">
+              <div>
+                <h2 className="dc-settings-h2">Incident log</h2>
+                <p className="dc-sub" style={{ marginBottom: 0 }}>
+                  Recorded security and admin events with severity, user, and structured details.
+                </p>
+              </div>
+              <div className="dc-admin-incidents__filters">
+                <label className="dc-field">
+                  <span>Type</span>
+                  <select className="dc-input" value={incidentTypeFilter} onChange={(e) => setIncidentTypeFilter(e.target.value)}>
+                    <option value="">All incidents</option>
+                    {uniqueIncidentTypes.map((type) => (
+                      <option key={type} value={type}>
+                        {prettyIncidentType(type)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="dc-field">
+                  <span>Level</span>
+                  <select className="dc-input" value={incidentLevelFilter} onChange={(e) => setIncidentLevelFilter(e.target.value)}>
+                    <option value="">All levels</option>
+                    <option value="info">info</option>
+                    <option value="warning">warning</option>
+                    <option value="critical">critical</option>
+                    <option value="admin">admin</option>
+                  </select>
+                </label>
+                <label className="dc-field">
+                  <span>Limit</span>
+                  <select className="dc-input" value={incidentLimit} onChange={(e) => setIncidentLimit(e.target.value)}>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                    <option value="250">250</option>
+                    <option value="500">500</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            {incidents.length === 0 ? (
+              <p className="dc-sub" style={{ marginTop: "0.75rem", marginBottom: 0 }}>
+                No incidents match the current filters.
+              </p>
+            ) : (
+              <div className="dc-admin-incidents__list">
+                {incidents.map((incident) => (
+                  <button
+                    key={incident.id}
+                    type="button"
+                    className="dc-admin-incidents__item"
+                    onClick={() => setSelectedIncident(incident)}
+                  >
+                    <div className="dc-admin-incidents__item-top">
+                      <strong>{prettyIncidentType(incident.incident_type)}</strong>
+                      <span className={`dc-status-chip dc-status-chip--${incident.notification_type === "warning" || incident.notification_type === "critical" ? "pending" : "active"}`}>
+                        {incident.notification_type}
+                      </span>
+                    </div>
+                    <div className="dc-admin-incidents__item-meta">
+                      <span>{incident.email}</span>
+                      <span>{formatWhen(incident.timestamp)}</span>
+                      <span>Weight: {incident.weight}</span>
+                    </div>
+                    <p className="dc-admin-incidents__item-message">{incident.message}</p>
+                  </button>
+                ))}
+              </div>
+            )}
           </section>
         </>
       )}
@@ -352,6 +477,10 @@ export function UsersPage() {
               <div>
                 <dt>Status</dt>
                 <dd>{selectedUser.is_active ? "Active" : "Banned"}</dd>
+              </div>
+              <div>
+                <dt>Last login</dt>
+                <dd>{formatWhen(selectedUser.last_login_at)}</dd>
               </div>
             </dl>
 
@@ -457,6 +586,60 @@ export function UsersPage() {
               >
                 {selectedActionBusy ? "Saving..." : (selectedIsAdmin ? "User" : "Admin")}
               </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {selectedIncident ? (
+        <div
+          className="dc-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Incident ${selectedIncident.id}`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedIncident(null);
+          }}
+        >
+          <div className="dc-modal__panel">
+            <div className="dc-modal__head">
+              <div className="dc-modal__title">Incident details</div>
+              <button type="button" className="dc-btn dc-btn-ghost dc-btn-inline" onClick={() => setSelectedIncident(null)}>
+                Close
+              </button>
+            </div>
+
+            <dl className="dc-settings-dl">
+              <div>
+                <dt>Type</dt>
+                <dd>{prettyIncidentType(selectedIncident.incident_type)}</dd>
+              </div>
+              <div>
+                <dt>User</dt>
+                <dd>{selectedIncident.email}</dd>
+              </div>
+              <div>
+                <dt>When</dt>
+                <dd>{formatWhen(selectedIncident.timestamp)}</dd>
+              </div>
+              <div>
+                <dt>Level</dt>
+                <dd>{selectedIncident.notification_type}</dd>
+              </div>
+              <div>
+                <dt>Weight</dt>
+                <dd>{selectedIncident.weight}</dd>
+              </div>
+              <div>
+                <dt>Incident ID</dt>
+                <dd><code className="dc-key-table__mono">{selectedIncident.id}</code></dd>
+              </div>
+            </dl>
+
+            <div className="dc-settings-section">
+              <h3 className="dc-settings-h2">Message</h3>
+              <p className="dc-sub" style={{ marginBottom: "0.75rem" }}>{selectedIncident.message}</p>
+              <pre className="dc-modal__code">{serializeDetails(selectedIncident.details)}</pre>
             </div>
           </div>
         </div>

@@ -134,6 +134,8 @@ export type AdminUserOut = {
   password_hash?: string | null;
   is_active: boolean;
   role?: string;
+  created_at?: string;
+  last_login_at?: string | null;
 };
 
 export type AdminUsersResponse = {
@@ -146,6 +148,7 @@ export type AdminIpLocationOut = {
   email: string;
   role: string;
   is_active: boolean;
+  last_login_at: string | null;
   ip: string;
   country: string | null;
   latitude: number | null;
@@ -154,6 +157,22 @@ export type AdminIpLocationOut = {
 
 export type AdminIpLocationsResponse = {
   locations: AdminIpLocationOut[];
+};
+
+export type AdminIncidentOut = {
+  id: string;
+  user_id: string;
+  email: string;
+  incident_type: string;
+  weight: number;
+  timestamp: string;
+  notification_type: string;
+  message: string;
+  details: Record<string, unknown> | string | null;
+};
+
+export type AdminIncidentsResponse = {
+  incidents: AdminIncidentOut[];
 };
 
 export type AdminBanRequest = {

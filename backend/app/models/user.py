@@ -31,6 +31,7 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utc_now
     )
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean(), nullable=False, default=True)
     ban_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     two_factor_enabled: Mapped[bool] = mapped_column(Boolean(), nullable=False, default=False)

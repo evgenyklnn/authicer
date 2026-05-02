@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import Depends
@@ -8,7 +9,7 @@ from app.core.exceptions import AppError
 from app.core.security import get_id_from_token
 from app.core.user_access import ensure_user_not_banned
 from app.db.session import get_db
-from app.models.user import User
+from app.models.user import User, UserRole
 
 DbSession = Annotated[Session, Depends(get_db)]
 
@@ -42,3 +43,14 @@ def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def require_role(role: UserRole | str) -> Callable[[CurrentUser], User]:
+    required_role = UserRole(role)
+
+    def dependency(user: CurrentUser) -> User:
+        if user.role != required_role:
+            raise AppError("FORBIDDEN", "You do not have permission to access this resource.", 403)
+        return user
+
+    return dependency

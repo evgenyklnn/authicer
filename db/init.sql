@@ -4,7 +4,6 @@ CREATE TABLE users (
     id UUID PRIMARY KEY,
     email VARCHAR(320) NOT NULL,
     password_hash VARCHAR(255),
-    ip_address VARCHAR(255),
     role user_role NOT NULL DEFAULT 'user'::user_role,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     is_active BOOLEAN NOT NULL DEFAULT true,
@@ -15,6 +14,18 @@ CREATE TABLE users (
 );
 
 CREATE UNIQUE INDEX ix_users_email ON users (email);
+
+CREATE TABLE user_ip_addresses (
+    id UUID PRIMARY KEY,
+    user_id UUID NOT NULL UNIQUE,
+    ip VARCHAR(255) NOT NULL,
+    country VARCHAR(255),
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_user_ip_addresses_user_id ON user_ip_addresses(user_id);
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 

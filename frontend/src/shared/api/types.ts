@@ -140,6 +140,22 @@ export type AdminUsersResponse = {
   users: AdminUserOut[];
 };
 
+export type AdminIpLocationOut = {
+  id: string;
+  user_id: string;
+  email: string;
+  role: string;
+  is_active: boolean;
+  ip: string;
+  country: string | null;
+  latitude: number | null;
+  longitude: number | null;
+};
+
+export type AdminIpLocationsResponse = {
+  locations: AdminIpLocationOut[];
+};
+
 export type AdminBanRequest = {
   ban_reason: string;
   message: string;

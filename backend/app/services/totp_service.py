@@ -57,7 +57,7 @@ def setup_totp(db: Session, access_token: str) -> tuple[str, list[str], str]:
     db.refresh(user)
     return (
         TOTP(totp_secret).provisioning_uri(name=user.email, issuer_name="Authicer"),
-        recovery_codes, create_access_token(user.id, user.email)
+        recovery_codes, create_access_token(user.id, user.email, user.role)
     )
     
 def get_totp_user(db: Session, token: str) -> User:
@@ -107,7 +107,7 @@ def verify_totp_code(db: Session, refresh_token: str, code: str) -> str:
             "Invalid TOTP code.",
             401,
         )
-    return create_access_token(user.id, user.email)
+    return create_access_token(user.id, user.email, user.role)
 
 def check_recovery_code(user: User, code: str) -> None:
     """
@@ -148,7 +148,7 @@ def recover_totp(db: Session, refresh_token: str, code: str) -> tuple[str, bool]
     
     db.add(user)
     db.commit()
-    return create_access_token(user.id, user.email), user.two_factor_enabled
+    return create_access_token(user.id, user.email, user.role), user.two_factor_enabled
 
 def disable_totp(db: Session, access_token: str, code: str) -> None:
     """

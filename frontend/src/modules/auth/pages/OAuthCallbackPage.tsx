@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { oauthCallback } from "@/shared/api/auth";
+import { resolvePostLoginPath } from "@/shared/auth-routing";
 import { ApiErrorDisplay } from "@/shared/components/ApiErrorDisplay";
 import { setAccessToken, setTotpPending } from "@/shared/session";
 
@@ -45,7 +46,7 @@ export function OAuthCallbackPage() {
         } else {
           setAccessToken(res.access_token);
           setTotpPending(null);
-          nav("/", { replace: true });
+          nav(await resolvePostLoginPath(res.access_token), { replace: true });
         }
       } catch (e) {
         if (!cancelled) {

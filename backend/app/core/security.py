@@ -8,6 +8,7 @@ from base64 import b64encode, urlsafe_b64decode, urlsafe_b64encode
 from cryptography.hazmat.primitives.asymmetric import ed25519
 
 from app.core.config import settings
+from app.models.user import UserRole
 
 
 def _urlsafe_b64decode_nopad(value: str) -> bytes:
@@ -39,13 +40,14 @@ def verify_password(plain: str, password_hash: str) -> bool:
         return False
 
 # create access token for JWT
-def create_access_token(user_id: uuid.UUID, email: str) -> str:
+def create_access_token(user_id: uuid.UUID, email: str, role: UserRole | str) -> str:
     """Create HS256 JWT access token with subject and email claims."""
     now = datetime.now(timezone.utc)
     expire = now + timedelta(minutes=settings.jwt_expire_minutes)
     payload = {
         "sub": str(user_id),
         "email": email,
+        "role": role.value if isinstance(role, UserRole) else str(role),
         "iat": int(now.timestamp()), 
         "exp": int(expire.timestamp()),
     }

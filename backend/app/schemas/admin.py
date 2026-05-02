@@ -11,7 +11,6 @@ class UserOut(BaseModel):
 
     id: UUID
     email: str
-    ip_address: str | None
     role: UserRole
     created_at: datetime
     is_active: bool
@@ -29,5 +28,21 @@ class AdminUserBanResponse(BaseModel):
     message: str
 
 
+class AdminIpLocationOut(BaseModel):
+    id: UUID
+    user_id: UUID
+    email: str
+    role: UserRole
+    is_active: bool
+    ip: str
+    country: str | None
+    latitude: float | None
+    longitude: float | None
+
+
 class AdminUserGetResponse(BaseModel):
     users: list[UserOut]
+
+
+class AdminIpLocationsResponse(BaseModel):
+    locations: list[AdminIpLocationOut]

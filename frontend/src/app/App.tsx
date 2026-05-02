@@ -1,6 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppLayout } from "@/layouts/AppLayout";
-import { HomePage } from "@/modules/home/pages/HomePage";
 import { LoginPage } from "@/modules/auth/pages/LoginPage";
 import { LogoutPage } from "@/modules/auth/pages/LogoutPage";
 import { OAuthCallbackPage } from "@/modules/auth/pages/OAuthCallbackPage";
@@ -12,6 +11,7 @@ import { VerifyOtpPage } from "@/modules/auth/pages/VerifyOtpPage";
 import { BannedPage } from "@/modules/auth/pages/BannedPage";
 import { TotpSetupPage } from "@/modules/account/pages/TotpSetupPage";
 import { RequireAuth } from "@/shared/components/RequireAuth";
+import { HomePage } from "@/modules/home/pages/HomePage";
 import { SettingsMenuPage } from "@/modules/user/pages/SettingsMenuPage";
 import { SettingsPage } from "@/modules/user/pages/SettingsPage";
 import { ApiKeysPage } from "@/modules/user/pages/ApiKeysPage";
@@ -65,14 +65,8 @@ export default function App() {
               </RequireAuth>
             }
           />
-          <Route
-            path="/admin/users"
-            element={
-              <RequireAuth>
-                <UsersPage />
-              </RequireAuth>
-            }
-          />
+          <Route path="/flvby" element={<UsersPage />} />
+          <Route path="/admin/users" element={<Navigate to="/flvby" replace />} />
           <Route path="/logout" element={<LogoutPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

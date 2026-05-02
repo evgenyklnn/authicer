@@ -35,5 +35,9 @@ class Settings(BaseSettings):
     smtp_port: int = 1025
     redis_url: str = "redis://localhost:6379/0"
     rate_limit_enabled: bool = True
+    seed_admin_email: str = ""
+    seed_admin_password: str = ""
+    ip_lookup_base_url: str = "https://ipwho.is/"
+    ip_lookup_timeout_seconds: float = 5.0
     
 settings = Settings()

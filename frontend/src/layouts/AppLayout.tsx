@@ -52,7 +52,7 @@ export function AppLayout() {
               <>
                 <span className="dc-topnav-user">{email ?? "Signed in"}</span>
                 <Link to="/app/settings">Settings</Link>
-                {isAdmin ? <Link to="/admin/users">Users</Link> : null}
+                {isAdmin ? <Link to="/flvby">Users</Link> : null}
                 <Link to="/logout">Log out</Link>
               </>
             ) : (

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { resolvePostLoginPath } from "@/shared/auth-routing";
 import { setAccessToken, setTotpPending } from "@/shared/session";
 
 /**
@@ -10,26 +11,28 @@ export function OAuthSuccessPage() {
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
-    const hash = window.location.hash.startsWith("#") ? window.location.hash.slice(1) : window.location.hash;
-    const params = new URLSearchParams(hash);
-    const access = params.get("access_token");
-    const tt = (params.get("token_type") ?? "bearer").toLowerCase();
+    (async () => {
+      const hash = window.location.hash.startsWith("#") ? window.location.hash.slice(1) : window.location.hash;
+      const params = new URLSearchParams(hash);
+      const access = params.get("access_token");
+      const tt = (params.get("token_type") ?? "bearer").toLowerCase();
 
-    if (!access) {
-      setErr("No token in URL. Open this page only after signing in with GitHub or Google.");
-      return;
-    }
+      if (!access) {
+        setErr("No token in URL. Open this page only after signing in with GitHub or Google.");
+        return;
+      }
 
-    if (tt === "refresh") {
-      setTotpPending(access);
-      window.history.replaceState(null, "", window.location.pathname);
-      nav("/verify-otp", { replace: true });
-    } else {
-      setAccessToken(access);
-      setTotpPending(null);
-      window.history.replaceState(null, "", window.location.pathname);
-      nav("/", { replace: true });
-    }
+      if (tt === "refresh") {
+        setTotpPending(access);
+        window.history.replaceState(null, "", window.location.pathname);
+        nav("/verify-otp", { replace: true });
+      } else {
+        setAccessToken(access);
+        setTotpPending(null);
+        window.history.replaceState(null, "", window.location.pathname);
+        nav(await resolvePostLoginPath(access), { replace: true });
+      }
+    })();
   }, [nav]);
 
   if (err) {

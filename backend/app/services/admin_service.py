@@ -3,49 +3,20 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError
-from app.core.security import get_id_from_token
-from app.core.user_access import ensure_user_not_banned
 from app.models.user import User, UserRole
+from app.schemas.admin import AdminIpLocationOut
+from app.services.ip_service import ensure_ip_coordinates, get_all_ip_records
 from app.services.notify_service import IncidentType, NotificationType, notify
-
-
-def is_admin(db: Session, authorization: str) -> bool:
-    if not authorization.startswith("Bearer "):
-        raise AppError(
-            "INVALID_AUTH",
-            "Invalid authorization header",
-            401,
-        )
-
-    access_token = authorization[7:]
-    user_id = get_id_from_token(access_token)
-    user = db.query(User).filter(User.id == user_id).first()
-    if user is None:
-        return False
-    should_reset_ban = ensure_user_not_banned(user.is_active, user.ban_until)
-    if should_reset_ban:
-        user.is_active = True
-        user.ban_until = None
-        db.commit()
-    return user is not None and user.role == UserRole.admin
 
 
 def admin_ban_user(
     db: Session,
-    authorization: str,
     target_user_id: str,
     reason: str,
     message: str,
     time_ban: int,
     is_ban: bool,
 ) -> None:
-    if not is_admin(db, authorization=authorization):
-        raise AppError(
-            "USER_NOT_FOUND",
-            "User not found",
-            401,
-        )
-
     target_user = db.query(User).filter(User.id == target_user_id).first()
     if not target_user:
         raise AppError(
@@ -101,14 +72,7 @@ def admin_ban_user(
     db.commit()
 
 
-def admin_change_right_user(db: Session, authorization: str, target_user_id: str, reason: str, message: str) -> None:
-    if not is_admin(db, authorization=authorization):
-        raise AppError(
-            "USER_NOT_FOUND",
-            "User not found",
-            401,
-        )
-
+def admin_change_right_user(db: Session, target_user_id: str, reason: str, message: str) -> None:
     target_user = db.query(User).filter(User.id == target_user_id).first()
     if not target_user:
         raise AppError(
@@ -129,11 +93,31 @@ def admin_change_right_user(db: Session, authorization: str, target_user_id: str
     db.commit()
 
 
-def admin_get_users(db: Session, authorization: str) -> list[User]:
-    if not is_admin(db, authorization=authorization):
-        raise AppError(
-            "USER_NOT_FOUND",
-            "User not found",
-            401,
-        )
+def admin_get_users(db: Session) -> list[User]:
     return db.query(User).all()
+
+
+def admin_get_ip_locations(db: Session) -> list[AdminIpLocationOut]:
+    users_by_id = {user.id: user for user in db.query(User).all()}
+    locations: list[AdminIpLocationOut] = []
+
+    for ip_record in get_all_ip_records(db):
+        user = users_by_id.get(ip_record.user_id)
+        if user is None:
+            continue
+        enriched = ensure_ip_coordinates(db, ip_record)
+        locations.append(
+            AdminIpLocationOut(
+                id=enriched.id,
+                user_id=user.id,
+                email=user.email,
+                role=user.role,
+                is_active=user.is_active,
+                ip=enriched.ip,
+                country=enriched.country,
+                latitude=enriched.latitude,
+                longitude=enriched.longitude,
+            )
+        )
+
+    return locations

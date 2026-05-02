@@ -9,7 +9,8 @@ from app.core.exceptions import AppError
 from app.core.security import create_access_token, hash_password, verify_password, get_id_from_token
 from app.models.user import User
 from app.schemas.auth import LoginRequest, RegisterRequest
-from app.services.notify_service import IncidentType, NotificationType, notify, update_user_ip, get_ip_address
+from app.services.ip_service import get_ip_address, save_user_ip
+from app.services.notify_service import IncidentType, NotificationType, notify
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +37,6 @@ def register_user(db: Session, data: RegisterRequest, ip: str) -> User:
     user = User(
         email=email_norm,
         password_hash=hash_password(data.password),
-        ip_address=ip
     )
     db.add(user)
     try:
@@ -49,7 +49,8 @@ def register_user(db: Session, data: RegisterRequest, ip: str) -> User:
             "User with this email already exists.",
             409,
         ) from None
-    
+
+    save_user_ip(db, user.id, ip)
     _safe_notify(db, "New user registered", NotificationType.ADMIN, user.id, IncidentType.ACCOUNT_REGISTER, {"email": user.email})
     return user
 
@@ -65,7 +66,7 @@ def login_user(db: Session, data: LoginRequest, ip: str) -> tuple[str, str]:
     access_token, token_type = login_data
     user_id = get_id_from_token(token=access_token)
     if user_id is not None:
-        update_user_ip(db, user_id, ip)
+        save_user_ip(db, user_id, ip)
     return access_token, token_type
 
 # try to login user with email and password and return JWT or None if user not found or password is incorrect
@@ -97,9 +98,9 @@ def try_login_token(db: Session, email: str, password: str, ip: str) -> tuple[st
     ip_address = get_ip_address(db, user.id)
     if ip_address and ip_address != ip:
         _safe_notify(db, "Login from new IP address", NotificationType.WARNING, user.id, IncidentType.ACCOUNT_LOCKOUT, {"old_ip": ip_address, "new_ip": ip})
-        update_user_ip(db, user.id, ip)
+        save_user_ip(db, user.id, ip)
     if user.two_factor_enabled:
         token_type = "refresh"
     else:
         token_type = "bearer"
-    return create_access_token(user.id, user.email), token_type
+    return create_access_token(user.id, user.email, user.role), token_type

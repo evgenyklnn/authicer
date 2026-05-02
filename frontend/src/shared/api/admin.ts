@@ -1,5 +1,5 @@
 import { fetchJson } from "./client";
-import type { AdminBanRequest, AdminBanResponse, AdminRoleResponse, AdminUsersResponse } from "./types";
+import type { AdminBanRequest, AdminBanResponse, AdminIpLocationsResponse, AdminRoleResponse, AdminUsersResponse } from "./types";
 
 const ADMIN = "/api/v1/admin";
 
@@ -9,6 +9,12 @@ function bearer(token: string): HeadersInit {
 
 export function getAdminUsers(accessToken: string) {
   return fetchJson<AdminUsersResponse>(`${ADMIN}/users`, {
+    headers: bearer(accessToken),
+  });
+}
+
+export function getAdminIpLocations(accessToken: string) {
+  return fetchJson<AdminIpLocationsResponse>(`${ADMIN}/ip-locations`, {
     headers: bearer(accessToken),
   });
 }

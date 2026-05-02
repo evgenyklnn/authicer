@@ -10,8 +10,9 @@ from app.core.exceptions import AppError
 from app.core.user_access import ensure_user_not_banned
 from datetime import timedelta, datetime, timezone
 from app.core.security import generate_challenge, create_access_token, verify_signature, get_id_from_token
+from app.services.ip_service import get_ip_address, save_user_ip
 from app.services.keys_service import update_key_last_used
-from app.services.notify_service import IncidentType, NotificationType, notify, get_ip_address, update_user_ip
+from app.services.notify_service import IncidentType, NotificationType, notify
 from app.models.device import Device
 
 MAX_TIME_ALIVE = timedelta(days=1)
@@ -112,8 +113,8 @@ def fingerprint_check_device_status(db: Session, email: str, fingerprint: str, i
         ip_address = get_ip_address(db, user.id)
         if ip_address and ip_address != ip:
             notify(db, "Login from new IP address", NotificationType.WARNING, user.id, IncidentType.ACCOUNT_LOCKOUT, {"old_ip": ip_address, "new_ip": ip})
-            update_user_ip(db=db, user_id=user.id, ip=ip)
-        token = create_access_token(user.id, user.email)
+        save_user_ip(db=db, user_id=user.id, ip=ip)
+        token = create_access_token(user.id, user.email, user.role)
         return ("200", str(device.id), token, None)
 
 def fingerprint_verify_sign(db: Session, device_id: str, sign: str, ip: str) -> tuple[str, str]:
@@ -193,9 +194,9 @@ def fingerprint_verify_sign(db: Session, device_id: str, sign: str, ip: str) -> 
     ip_address = get_ip_address(db, user.id)
     if ip_address and ip_address != ip:
         notify(db, "Login from new IP address", NotificationType.WARNING, user.id, IncidentType.ACCOUNT_LOCKOUT, {"old_ip": ip_address, "new_ip": ip})
-        update_user_ip(db=db, user_id=user.id, ip=ip)
+    save_user_ip(db=db, user_id=user.id, ip=ip)
     
-    token = create_access_token(user.id, user.email)
+    token = create_access_token(user.id, user.email, user.role)
     return "200", token
 
 def fingerprint_register_device(db: Session, user_id: str, app_id: str, fingerprint: str, key_id: str) -> tuple[str, str, str]:

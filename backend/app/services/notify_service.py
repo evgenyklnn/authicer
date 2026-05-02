@@ -52,21 +52,6 @@ class NotificationType(str, Enum):
     CRITICAL = "critical"
     ADMIN = "admin"
 
-def get_ip_address(db: Session, user_id: UUID) -> str | None:
-    user = db.get(User, user_id)
-    if user is None:
-        return None
-    return user.ip_address
-
-def update_user_ip(db: Session, user_id: UUID | None, ip: str) -> None:
-    if user_id is None:
-        return
-    user = db.get(User, user_id)
-    if user:
-        user.ip_address = ip
-        db.add(user)
-        db.commit()
-
 def admin_emails(db:Session) -> list[str]:
     # Placeholder implementation - replace with actual admin email retrieval logic
     # return ["max.za4@yandex.ru", "kalinin.zhe@yandex.ru", "gumunus@yandex.ru"]

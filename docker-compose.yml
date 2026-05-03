@@ -20,9 +20,7 @@ services:
 
   backend:
     container_name: authicer-backend
-    image: authicer/backend:latest
-    pull_policy: never
-    build: ./backend
+    image: registry.gitlab.com/zakalu/authicer/backend:latest
     networks:
       - authicer_net
     ports:
@@ -40,11 +38,9 @@ services:
       retries: 3
       start_period: 10s
 
-  nginx-frontend:
-    container_name: authicer-nginx-frontend
-    image: authicer/nginx-frontend:latest
-    pull_policy: never
-    build: frontend
+  frontend:
+    container_name: authicer-frontend
+    image: registry.gitlab.com/zakalu/authicer/frontend:latest
     networks:
       - authicer_net
     ports:

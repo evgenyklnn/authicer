@@ -21,6 +21,10 @@ services:
   backend:
     container_name: authicer-backend
     image: registry.gitlab.com/zakalu/authicer/backend:latest
+    build: 
+      context: backend
+      cache_from:
+        - registry.gitlab.com/zakalu/authicer/backend:latest
     networks:
       - authicer_net
     ports:
@@ -41,6 +45,10 @@ services:
   frontend:
     container_name: authicer-frontend
     image: registry.gitlab.com/zakalu/authicer/frontend:latest
+    build: 
+      context: frontend
+      cache_from:
+        - registry.gitlab.com/zakalu/authicer/frontend:latest
     networks:
       - authicer_net
     ports:

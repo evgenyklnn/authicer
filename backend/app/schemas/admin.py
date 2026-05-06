@@ -16,6 +16,8 @@ class UserOut(BaseModel):
     last_login_at: datetime | None
     is_active: bool
     two_factor_enabled: bool
+    has_active_session: bool
+    active_sessions_count: int
 
 
 class AdminUserBanRequest(BaseModel):
@@ -44,6 +46,12 @@ class AdminIpLocationOut(BaseModel):
 
 class AdminUserGetResponse(BaseModel):
     users: list[UserOut]
+
+
+class AdminUserSessionsRevokeResponse(BaseModel):
+    status: str
+    message: str
+    revoked_sessions_count: int
 
 
 class AdminIpLocationsResponse(BaseModel):

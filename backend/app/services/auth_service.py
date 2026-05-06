@@ -65,25 +65,32 @@ def register_user(db: Session, data: RegisterRequest, ip: str) -> User:
 
 # login user with email and password and return JWT or raise AppError 401 with the same text (anti user-enumeration)
 def login_user(db: Session, data: LoginRequest, ip: str) -> tuple[str, str]:
-    login_data = try_login_token(db, data.email, data.password, ip)
-    if login_data is None:
+    user, token_type = authenticate_user(db, data, ip)
+    token = create_access_token(user.id, user.email, user.role)
+    user_id = get_id_from_token(token=token)
+    if user_id is not None:
+        save_user_ip(db, user_id, ip)
+    return token, token_type
+
+
+def authenticate_user(db: Session, data: LoginRequest, ip: str) -> tuple[User, str]:
+    """Validate credentials and return (User, token_type)."""
+    user, token_type = try_login_user(db, str(data.email), data.password, ip)
+    if user is None:
         raise AppError(
             "INVALID_CREDENTIALS",
             "Invalid email or password.",
             401,
         )
-    access_token, token_type = login_data
-    user_id = get_id_from_token(token=access_token)
-    if user_id is not None:
-        save_user_ip(db, user_id, ip)
-    return access_token, token_type
+    return user, token_type
 
-# try to login user with email and password and return JWT or None if user not found or password is incorrect
-def try_login_token(db: Session, email: str, password: str, ip: str) -> tuple[str, str] | None:
+
+# try to login user with email and password and return User or None if user not found or password is incorrect
+def try_login_user(db: Session, email: str, password: str, ip: str) -> tuple[User | None, str]:
     email_norm = str(email).lower().strip()
     user = db.scalars(select(User).where(User.email == email_norm)).first()
     if user is None:    
-        return None
+        return None, "bearer"
     
     if (user.id not in signin_attemps):
         signin_attemps.setdefault(user.id, 0)
@@ -99,11 +106,11 @@ def try_login_token(db: Session, email: str, password: str, ip: str) -> tuple[st
         signin_attemps[user.id] = 0
 
     if not user.password_hash:
-        return None
+        return None, "bearer"
     if not user.is_active:
-        return None
+        return None, "bearer"
     if not verify_password(password, user.password_hash):
-        return None
+        return None, "bearer"
     ip_address = get_ip_address(db, user.id)
     if ip_address and ip_address != ip:
         _safe_notify(db, "Login from new IP address", NotificationType.WARNING, user.id, IncidentType.ACCOUNT_LOCKOUT, {"old_ip": ip_address, "new_ip": ip})
@@ -113,4 +120,4 @@ def try_login_token(db: Session, email: str, password: str, ip: str) -> tuple[st
     else:
         token_type = "bearer"
         _mark_user_logged_in(db, user)
-    return create_access_token(user.id, user.email, user.role), token_type
+    return user, token_type

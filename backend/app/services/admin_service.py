@@ -1,12 +1,14 @@
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError
 from app.models.incident import IncidentRecord
+from app.models.session import UserSession
 from app.models.user import User, UserRole
-from app.schemas.admin import AdminIncidentOut, AdminIpLocationOut
+from app.schemas.admin import AdminIncidentOut, AdminIpLocationOut, UserOut
 from app.services.ip_service import ensure_ip_coordinates, get_all_ip_records
 from app.services.notify_service import IncidentType, NotificationType, get_incidents, notify
 
@@ -95,8 +97,62 @@ def admin_change_right_user(db: Session, target_user_id: str, reason: str, messa
     db.commit()
 
 
-def admin_get_users(db: Session) -> list[User]:
-    return db.query(User).all()
+def admin_get_users(db: Session) -> list[UserOut]:
+    users = db.query(User).all()
+    now = datetime.now(timezone.utc)
+    sessions_count_rows = db.execute(
+        select(UserSession.user_id, func.count(UserSession.id))
+        .where(
+            and_(
+                UserSession.revoked_at.is_(None),
+                UserSession.expires_at > now,
+            )
+        )
+        .group_by(UserSession.user_id)
+    ).all()
+    sessions_count_by_user = {user_id: int(count) for user_id, count in sessions_count_rows}
+    return [
+        UserOut(
+            id=user.id,
+            email=user.email,
+            role=user.role,
+            created_at=user.created_at,
+            last_login_at=user.last_login_at,
+            is_active=user.is_active,
+            two_factor_enabled=user.two_factor_enabled,
+            has_active_session=sessions_count_by_user.get(user.id, 0) > 0,
+            active_sessions_count=sessions_count_by_user.get(user.id, 0),
+        )
+        for user in users
+    ]
+
+
+def admin_revoke_user_sessions(db: Session, *, target_user_id: str) -> int:
+    target_user = db.query(User).filter(User.id == target_user_id).first()
+    if not target_user:
+        raise AppError(
+            "TARGET_USER_NOT_FOUND",
+            "Target user not found",
+            404,
+        )
+
+    now = datetime.now(timezone.utc)
+    active_sessions = db.scalars(
+        select(UserSession).where(
+            and_(
+                UserSession.user_id == target_user.id,
+                UserSession.revoked_at.is_(None),
+                UserSession.expires_at > now,
+            )
+        )
+    ).all()
+    revoked_count = 0
+    for sess in active_sessions:
+        sess.revoked_at = now
+        db.add(sess)
+        revoked_count += 1
+    db.commit()
+    return revoked_count
 
 
 def admin_get_ip_locations(db: Session) -> list[AdminIpLocationOut]:

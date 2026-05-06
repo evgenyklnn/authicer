@@ -2,8 +2,22 @@ from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import DbSession, require_role
 from app.models.user import UserRole
-from app.schemas.admin import AdminIncidentsResponse, AdminIpLocationsResponse, AdminUserBanRequest, AdminUserBanResponse, AdminUserGetResponse
-from app.services.admin_service import admin_ban_user, admin_change_right_user, admin_get_incidents, admin_get_ip_locations, admin_get_users
+from app.schemas.admin import (
+    AdminIncidentsResponse,
+    AdminIpLocationsResponse,
+    AdminUserBanRequest,
+    AdminUserBanResponse,
+    AdminUserGetResponse,
+    AdminUserSessionsRevokeResponse,
+)
+from app.services.admin_service import (
+    admin_ban_user,
+    admin_change_right_user,
+    admin_get_incidents,
+    admin_get_ip_locations,
+    admin_get_users,
+    admin_revoke_user_sessions,
+)
 
 router = APIRouter(dependencies=[Depends(require_role(UserRole.admin))])
 
@@ -34,6 +48,17 @@ def get_users(db: DbSession) -> AdminUserGetResponse:
     """List users visible to admin account."""
     users = admin_get_users(db=db)
     return AdminUserGetResponse(users=users)
+
+
+@router.post("/users/{target_user_id}/sessions/revoke", response_model=AdminUserSessionsRevokeResponse, status_code=200)
+def revoke_user_sessions(target_user_id: str, db: DbSession) -> AdminUserSessionsRevokeResponse:
+    """Revoke all active sessions for target user."""
+    revoked_sessions_count = admin_revoke_user_sessions(db=db, target_user_id=target_user_id)
+    return AdminUserSessionsRevokeResponse(
+        status="success",
+        message="User sessions revoked successfully",
+        revoked_sessions_count=revoked_sessions_count,
+    )
 
 
 @router.get("/ip-locations", response_model=AdminIpLocationsResponse, status_code=200)

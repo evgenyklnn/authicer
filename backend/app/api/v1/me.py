@@ -1,9 +1,11 @@
 from fastapi import APIRouter, File, UploadFile
 from fastapi.responses import FileResponse
+from uuid import UUID
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.exceptions import AppError
 from app.schemas.me import ChangePasswordRequest, MeResponse
+from app.schemas.session import SessionsListResponse, SessionOut, SessionRevokeResponse
 from app.services.me_service import (
     avatar_path_for,
     avatar_url_for,
@@ -12,6 +14,7 @@ from app.services.me_service import (
     save_avatar,
     validate_avatar_upload,
 )
+from app.services.session_service import list_user_sessions, revoke_session_by_id
 
 router = APIRouter()
 
@@ -65,3 +68,30 @@ def remove_avatar(user: CurrentUser) -> None:
     if not deleted:
         raise AppError("AVATAR_NOT_FOUND", "Avatar not found.", 404)
     return None
+
+
+@router.get("/me/sessions", response_model=SessionsListResponse)
+def me_sessions_list(db: DbSession, user: CurrentUser) -> SessionsListResponse:
+    sessions = list_user_sessions(db, user_id=user.id)
+    out = [
+        SessionOut(
+            id=s.id,
+            created_at=s.created_at,
+            expires_at=s.expires_at,
+            revoked_at=s.revoked_at,
+            last_used_at=s.last_used_at,
+            ip=s.ip,
+            user_agent=s.user_agent,
+            device_id=s.device_id,
+        )
+        for s in sessions
+    ]
+    return SessionsListResponse(status="ok", sessions=out)
+
+
+@router.post("/me/sessions/{session_id}/revoke", response_model=SessionRevokeResponse)
+def me_sessions_revoke(db: DbSession, user: CurrentUser, session_id: UUID) -> SessionRevokeResponse:
+    ok = revoke_session_by_id(db, user_id=user.id, session_id=session_id)
+    if not ok:
+        raise AppError("SESSION_NOT_FOUND", "Session not found.", 404)
+    return SessionRevokeResponse(status="ok", message="Session revoked.")

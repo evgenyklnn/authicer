@@ -93,3 +93,24 @@ CREATE TABLE incidents (
 
 CREATE INDEX ix_incidents_user_id ON incidents(user_id);
 CREATE INDEX ix_incidents_timestamp ON incidents(timestamp);
+
+-- User sessions (refresh token store + revocation)
+CREATE TABLE user_sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL,
+    refresh_token_hash BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at TIMESTAMPTZ NOT NULL,
+    revoked_at TIMESTAMPTZ,
+    last_used_at TIMESTAMPTZ,
+    ip VARCHAR(255),
+    user_agent VARCHAR(512),
+    device_id UUID,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_user_sessions_user_id ON user_sessions(user_id);
+CREATE UNIQUE INDEX ux_user_sessions_refresh_token_hash ON user_sessions(refresh_token_hash);
+CREATE INDEX ix_user_sessions_expires_at ON user_sessions(expires_at);
+CREATE INDEX ix_user_sessions_revoked_at ON user_sessions(revoked_at);

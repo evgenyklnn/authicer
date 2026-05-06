@@ -4,70 +4,68 @@
 {
   "error": {
     "code": "STABLE_CODE",
-    "message": "Человекочитаемое описание",
+    "message": "Human-readable message",
     "requestId": "uuid"
   }
 }
 ```
 
-Заголовок ответа: **`X-Request-Id`** (тот же идентификатор, что в `requestId`).
+Ответ всегда содержит заголовок `X-Request-Id` (тот же идентификатор, что в `requestId`).
 
-## HTTP-статусы и типичные `code`
+## Базовые коды платформы
 
-| HTTP | Назначение | Типичные `code` |
-|------|------------|-------------------|
-| **400** | Ошибка валидации входных данных (формат, длина, сложность пароля) | `VALIDATION_ERROR` |
-| **401** | Не аутентифицирован (неверные учётные данные, отсутствует/просрочен токен) | `INVALID_CREDENTIALS`, `HTTP_401` |
-| **403** | Аутентифицирован, но нет прав на действие | `HTTP_403` |
-| **404** | Ресурс не найден | `HTTP_404` |
-| **409** | Конфликт состояния (например, email уже занят) | `USER_ALREADY_EXISTS` |
-| **422** | Не используется для прикладной валидации — договорённость проекта: валидация → **400** | — |
-| **502** | Внешний провайдер (OAuth) вернул ошибку или неожиданный ответ при обмене кода / профиле | `OAUTH_TOKEN_EXCHANGE_FAILED`, `OAUTH_USERINFO_FAILED` |
-| **503** | Сервис не настроен для OAuth (нет обязательной конфигурации) | `OAUTH_NOT_CONFIGURED` |
+- `VALIDATION_ERROR` (`400`) — ошибки Pydantic/FastAPI валидации входа.
+- `HTTP_<status>` — стандартный HTTPException, проброшенный как унифицированная ошибка.
+- `RATE_LIMIT_EXCEEDED` (`429`) — сработал rate-limit middleware.
+- `PAYLOAD_TOO_LARGE` (`413`) — превышен размер upload payload.
+- `UNSUPPORTED_MEDIA_TYPE` (`415`) — неподдерживаемый MIME type.
 
-Прямые ошибки фреймворка (например, несуществующий путь) могут отдавать `code` вида `HTTP_<status>`.
+## Полный список кодов из backend
 
-## Регистрация и вход
+Ниже перечислены все `error.code`, которые сейчас используются в backend-коде проекта.
 
-- **Регистрация** (`409`): `USER_ALREADY_EXISTS` — пользователь с таким email уже есть.
-- **Вход** (`401`): `INVALID_CREDENTIALS` — **одинаковый** ответ при несуществующем пользователе и при неверном пароле (защита от перечисления учётных записей).
-- **Аккаунт отключён** (`403`): `USER_INACTIVE` — пользователь найден, но `is_active = false` (в том числе при входе через OAuth после обмена кода).
+| Code | HTTP | Где встречается |
+|---|---:|---|
+| `AVATAR_NOT_FOUND` | 404 | `GET/DELETE /me/avatar` |
+| `CHALLENGE_NOT_FOUND` | 400 | fingerprint verify |
+| `DEVICE_NOT_FOUND` | 401/404 | fingerprint flows |
+| `FORBIDDEN` | 403 | role check, foreign device delete |
+| `INVALID_AUTH` | 401 | bearer header parsing (keys/fingerprint) |
+| `INVALID_BAN_TIME` | 400 | admin ban |
+| `INVALID_CREDENTIALS` | 401 | login, change password |
+| `INVALID_ID` | 400 | fingerprint register ids |
+| `INVALID_RECOVERY_CODE` | 401 | TOTP recovery/disable |
+| `INVALID_SIGNATURE` | 401 | fingerprint signature verify |
+| `INVALID_STATE` | 400 | fingerprint device state |
+| `INVALID_TOKEN` | 401 | token parsing/validation |
+| `INVALID_TOTP_CODE` | 401 | TOTP verify |
+| `INVALID_USER_ID` | 400 | admin incidents filter |
+| `KEY_NOT_FOUND` | 404 | API key revoke |
+| `OAUTH_DENIED` | 400 | oauth callback |
+| `OAUTH_EMAIL_REQUIRED` | 400 | oauth userinfo/email |
+| `OAUTH_INVALID_STATE` | 400 | oauth state decode |
+| `OAUTH_MISSING_PARAMS` | 400 | oauth callback |
+| `OAUTH_NOT_CONFIGURED` | 503 | oauth config missing |
+| `OAUTH_PROVIDER_DISABLED` | 400 | oauth client config missing |
+| `OAUTH_TOKEN_EXCHANGE_FAILED` | 502 | oauth code exchange |
+| `OAUTH_UNKNOWN_PROVIDER` | 404 | oauth provider dispatch |
+| `OAUTH_USERINFO_FAILED` | 502 | oauth profile/email fetch |
+| `PASSWORD_REUSE` | 400 | password change |
+| `SERVER_ERROR` | 500 | internal service failures |
+| `SESSION_NOT_FOUND` | 404 | `/me/sessions/{id}/revoke` |
+| `TARGET_USER_NOT_FOUND` | 404 | admin user operations |
+| `TOTP_ALREADY_SETUP` | 409 | totp setup |
+| `TOTP_NOT_SETUP` | 400 | totp verify/recover/disable |
+| `UNAUTHORIZED` | 401 | auth/session validation |
+| `USER_ALREADY_ACTIVE` | 409 | admin unban |
+| `USER_ALREADY_BANNED` | 409 | admin ban |
+| `USER_ALREADY_EXISTS` | 409 | registration/fingerprint dup |
+| `USER_BANNED` | 403 | ban guard |
+| `USER_INACTIVE` | 403 | oauth inactive account |
+| `USER_NOT_FOUND` | 400/401/404 | user lookup failures |
 
-## OAuth 2 / OpenID Connect
+## Комментарии по неоднозначным кодам
 
-Префикс API: `/api/v1`. Поддерживаемые значения `{provider}` заданы в коде (сейчас, например, `google` и `github`). Для работы потока в окружении должны быть заданы callback URL и учётные данные клиента у соответствующего провайдера.
-
-**Старт потока (редирект на провайдера)**  
-Запрос на `GET /auth/oauth/{provider}/authorize` не требует заголовка авторизации. Сервер формирует URL авторизации у внешнего провайдера (в query передаётся подписанный параметр `state`) и отвечает редиректом **302** в браузер клиента. Тело ответа при успехе не используется — клиент (обычно пользовательский агент) переходит по `Location`.
-
-**Callback и выдача токена**  
-Провайдер перенаправляет пользователя на заранее зарегистрированный `redirect_uri`, который в приложении соответствует `GET /auth/oauth/callback`. В query ожидаются параметры `code` и `state` (при отказе пользователя провайдер может передать `error` и необязательный `error_description`). Сервер проверяет `state`, обменивает `code` на токен доступа у провайдера, по API провайдера получает email пользователя, находит или создаёт локального пользователя и при успехе возвращает **тот же формат**, что и при входе по паролю: полноценный JWT в поле `access_token` и `token_type` (обычно `bearer`).
-
-**В дальнейшем**  
-Сейчас OAuth-вход выдаёт тот же вид access-токена, что и обычный логин по паролю, без отдельного «промежуточного» или ограниченного типа токена. При появлении двухфакторной аутентификации или разделения сценариев (только OAuth / только пароль / связка аккаунтов) контракт callback и жизненный цикл токенов может потребовать доработки. Дополнительно могут понадобиться PKCE, явное связывание нескольких провайдеров с одной учётной записью, refresh-токены и расширенная политика ошибок на стороне клиента.
-
-Коды ошибок OAuth (`error.code`):
-
-| HTTP | `code` | Когда |
-|------|--------|--------|
-| **400** | `OAUTH_DENIED` | Провайдер вернул отказ (`error` в query callback). |
-| **400** | `OAUTH_MISSING_PARAMS` | Нет `code` или `state` в callback. |
-| **400** | `OAUTH_INVALID_STATE` | `state` не подписан, просрочен или с неверной структурой. |
-| **400** | `OAUTH_PROVIDER_DISABLED` | Провайдер известен, но не заданы client id/secret в конфигурации. |
-| **400** | `OAUTH_EMAIL_REQUIRED` | Провайдер не отдал email (или для GitHub нет подходящей подтверждённой почты / неверный ответ API). |
-| **403** | `USER_INACTIVE` | Учётная запись с полученным email существует, но отключена. |
-| **404** | `OAUTH_UNKNOWN_PROVIDER` | Неизвестный `{provider}` в authorize или внутри `state`. |
-| **502** | `OAUTH_TOKEN_EXCHANGE_FAILED` | Не удалось обменять `code` на токен или в ответе нет `access_token`. |
-| **502** | `OAUTH_USERINFO_FAILED` | Не удалось загрузить профиль / список email у провайдера. |
-| **503** | `OAUTH_NOT_CONFIGURED` | Не задан `OAUTH_CALLBACK_URL` (и аналогичная обязательная настройка для старта потока). |
-
-## TOTP
-
-Префикс маршрутов: `/api/v1/totp`. Подробное поведение эндпоинтов см. в коде (`totp-setup`, `totp-verify`, `totp-recover`).
-
-- **Все запросы TOTP** (`401`): `INVALID_TOKEN` — некорректный или просроченный токен в теле запроса.
-- **Все запросы TOTP** (`400`): `USER_NOT_FOUND` — пользователь с идентификатором из токена не найден.
-- **Настройка TOTP** (`409`): `TOTP_ALREADY_SETUP` — у пользователя уже настроен TOTP.
-- **Проверка кода TOTP** (`401`): `INVALID_TOTP_CODE` — введённый код TOTP неверен.
-- **Сброс TOTP** (`401`): `INVALID_RECOVERY_CODE` — введённый резервный код неверен (или резервные коды отсутствуют там, где это проверяется).
-- **Проверка / сброс TOTP** (`400`): `TOTP_NOT_SETUP` — у пользователя не настроен TOTP (или 2FA отключена там, где это требуется).
+- Некоторые коды используются с разными HTTP статусами в разных сервисах (например, `USER_NOT_FOUND`, `DEVICE_NOT_FOUND`).
+- Для новых endpoint-ов рекомендуется придерживаться одного статуса на код, чтобы упростить клиентскую обработку.
+- Подробный контракт endpoint-ов см. в `backend/docs/api-reference.md`.

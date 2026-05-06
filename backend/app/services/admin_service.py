@@ -45,6 +45,19 @@ def admin_ban_user(
 
         target_user.is_active = False
         target_user.ban_until = datetime.now(timezone.utc) + timedelta(minutes=time_ban)
+        now = datetime.now(timezone.utc)
+        active_sessions = db.scalars(
+            select(UserSession).where(
+                and_(
+                    UserSession.user_id == target_user.id,
+                    UserSession.revoked_at.is_(None),
+                    UserSession.expires_at > now,
+                )
+            )
+        ).all()
+        for sess in active_sessions:
+            sess.revoked_at = now
+            db.add(sess)
         notify_message = f"Your account has been banned for {time_ban} minute(s)."
         action = "banned"
     else:
@@ -94,6 +107,18 @@ def admin_change_right_user(db: Session, target_user_id: str, reason: str, messa
         notify_type=NotificationType.ADMIN,
         details={"reason": reason, "message": message, "new_role": target_user.role.value},
     )
+    db.commit()
+
+
+def admin_delete_user(db: Session, target_user_id: str) -> None:
+    target_user = db.query(User).filter(User.id == target_user_id).first()
+    if not target_user:
+        raise AppError(
+            "TARGET_USER_NOT_FOUND",
+            "Target user not found",
+            404,
+        )
+    db.delete(target_user)
     db.commit()
 
 

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
   banAdminUser,
   changeAdminUserRole,
+  deleteAdminUser,
   getAdminIncidents,
   getAdminIpLocations,
   getAdminUsers,
@@ -639,6 +640,30 @@ export function UsersPage() {
                 }}
               >
                 {selectedActionBusy ? "Saving..." : (selectedIsAdmin ? "User" : "Admin")}
+              </button>
+              <button
+                type="button"
+                className="dc-btn dc-btn-ghost dc-btn-inline"
+                disabled={selectedActionBusy}
+                onClick={async () => {
+                  if (!token) return;
+                  if (!window.confirm(`Delete user ${selectedUser.email}? This action cannot be undone.`)) return;
+                  setErr(null);
+                  setOkMsg(null);
+                  setActionBusyId(selectedUser.id);
+                  try {
+                    await deleteAdminUser(token, selectedUser.id);
+                    setOkMsg(`User ${selectedUser.email} deleted.`);
+                    setSelectedUser(null);
+                    await refresh();
+                  } catch (e) {
+                    setErr(e);
+                  } finally {
+                    setActionBusyId(null);
+                  }
+                }}
+              >
+                {selectedActionBusy ? "Deleting..." : "Delete user"}
               </button>
             </div>
           </div>

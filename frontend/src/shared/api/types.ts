@@ -193,6 +193,11 @@ export type AdminRoleResponse = {
   message: string;
 };
 
+export type AdminDeleteResponse = {
+  status: string;
+  message: string;
+};
+
 export type AdminSessionsRevokeResponse = {
   status: string;
   message: string;

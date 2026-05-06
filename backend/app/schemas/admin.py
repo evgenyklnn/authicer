@@ -31,6 +31,11 @@ class AdminUserBanResponse(BaseModel):
     message: str
 
 
+class AdminUserDeleteResponse(BaseModel):
+    status: str
+    message: str
+
+
 class AdminIpLocationOut(BaseModel):
     id: UUID
     user_id: UUID

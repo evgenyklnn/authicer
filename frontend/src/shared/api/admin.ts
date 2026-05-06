@@ -2,6 +2,7 @@ import { fetchJson } from "./client";
 import type {
   AdminBanRequest,
   AdminBanResponse,
+  AdminDeleteResponse,
   AdminIncidentsResponse,
   AdminIpLocationsResponse,
   AdminRoleResponse,
@@ -68,6 +69,13 @@ export function changeAdminUserRole(accessToken: string, userId: string, body: A
     method: "POST",
     headers: bearer(accessToken),
     body: JSON.stringify(body),
+  });
+}
+
+export function deleteAdminUser(accessToken: string, userId: string) {
+  return fetchJson<AdminDeleteResponse>(`${ADMIN}/users/${encodeURIComponent(userId)}`, {
+    method: "DELETE",
+    headers: bearer(accessToken),
   });
 }
 

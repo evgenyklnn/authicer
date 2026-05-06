@@ -7,12 +7,14 @@ from app.schemas.admin import (
     AdminIpLocationsResponse,
     AdminUserBanRequest,
     AdminUserBanResponse,
+    AdminUserDeleteResponse,
     AdminUserGetResponse,
     AdminUserSessionsRevokeResponse,
 )
 from app.services.admin_service import (
     admin_ban_user,
     admin_change_right_user,
+    admin_delete_user,
     admin_get_incidents,
     admin_get_ip_locations,
     admin_get_users,
@@ -41,6 +43,13 @@ def change_user_right(body: AdminUserBanRequest, target_user_id: str, db: DbSess
     """Change user role/rights for target user."""
     admin_change_right_user(db=db, target_user_id=target_user_id, reason=body.ban_reason, message=body.message)
     return AdminUserBanResponse(status="success", message="User banned successfully")
+
+
+@router.delete("/users/{target_user_id}", response_model=AdminUserDeleteResponse, status_code=200)
+def delete_user(target_user_id: str, db: DbSession) -> AdminUserDeleteResponse:
+    """Delete user account by id."""
+    admin_delete_user(db=db, target_user_id=target_user_id)
+    return AdminUserDeleteResponse(status="success", message="User deleted successfully")
 
 
 @router.get("/users", response_model=AdminUserGetResponse, status_code=200)

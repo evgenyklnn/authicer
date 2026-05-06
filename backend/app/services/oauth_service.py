@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.exceptions import AppError
 from app.core.oauth_providers import OAUTH_PROVIDERS, OAuthProviderMeta
-from app.core.security import create_access_token
 from app.models.user import User
 
 
@@ -230,7 +229,7 @@ def get_or_create_user(db: Session, email: str) -> User:
         return user
 
 
-def complete_oauth_login(db: Session, code: str, state: str) -> str:
+def complete_oauth_login(db: Session, code: str, state: str) -> User:
     provider_id = read_oauth_state(state)
     meta, client_id, client_secret = credentials(provider_id)
     access_token = exchange_code(meta, client_id, client_secret, code)
@@ -240,4 +239,4 @@ def complete_oauth_login(db: Session, code: str, state: str) -> str:
     db.add(user)
     db.commit()
     db.refresh(user)
-    return create_access_token(user.id, user.email, user.role)
+    return user

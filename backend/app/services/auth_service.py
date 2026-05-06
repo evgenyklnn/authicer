@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError
 from app.core.security import create_access_token, hash_password, verify_password, get_id_from_token
+from app.core.user_access import ensure_user_not_banned
 from app.models.user import User
 from app.schemas.auth import LoginRequest, RegisterRequest
 from app.services.ip_service import get_ip_address, save_user_ip
@@ -91,6 +92,14 @@ def try_login_user(db: Session, email: str, password: str, ip: str) -> tuple[Use
     user = db.scalars(select(User).where(User.email == email_norm)).first()
     if user is None:    
         return None, "bearer"
+
+    should_reset_ban = ensure_user_not_banned(user.is_active, user.ban_until)
+    if should_reset_ban:
+        user.is_active = True
+        user.ban_until = None
+        db.add(user)
+        db.commit()
+        db.refresh(user)
     
     if (user.id not in signin_attemps):
         signin_attemps.setdefault(user.id, 0)
@@ -106,8 +115,6 @@ def try_login_user(db: Session, email: str, password: str, ip: str) -> tuple[Use
         signin_attemps[user.id] = 0
 
     if not user.password_hash:
-        return None, "bearer"
-    if not user.is_active:
         return None, "bearer"
     if not verify_password(password, user.password_hash):
         return None, "bearer"

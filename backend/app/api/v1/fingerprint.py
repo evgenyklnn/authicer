@@ -1,8 +1,11 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Request
+from fastapi import APIRouter, Header, Request, Response
 
 from app.api.deps import DbSession
+from app.core.exceptions import AppError
+from app.core.security import get_id_from_token
+from app.models.user import User
 from app.schemas.fingerprint import (
     FingerprintChallengeRequest, FingerprintChallengeResponse,
     FingerprintDeviceDeleteResponse,
@@ -17,6 +20,7 @@ from app.services.fingerprint_service import (
     fingerprint_service_delete_device,
     fingerprint_verify_sign,
 )
+from app.services.session_service import create_login_session_and_tokens, set_login_cookies
 
 router = APIRouter()
 
@@ -32,16 +36,52 @@ def get_ip(request: Request) -> str:
 
 
 @router.post("/device-challenge", response_model=FingerprintChallengeResponse)
-def fingerprint_device_challenge(body: FingerprintChallengeRequest, db: DbSession, request: Request) -> FingerprintChallengeResponse:
+def fingerprint_device_challenge(
+    body: FingerprintChallengeRequest,
+    db: DbSession,
+    request: Request,
+    response: Response,
+) -> FingerprintChallengeResponse:
     """Start device challenge flow for provided fingerprint and email."""
     status, device_id, token, challenge = fingerprint_check_device_status(db, body.email, body.fingerprint, get_ip(request=request))
+    if status == "200" and token:
+        user_id = get_id_from_token(token)
+        user = db.get(User, user_id) if user_id else None
+        if user is None:
+            raise AppError("USER_NOT_FOUND", "User not found.", 401)
+        access_token, refresh_token = create_login_session_and_tokens(
+            db,
+            user=user,
+            ip=get_ip(request),
+            user_agent=request.headers.get("user-agent"),
+        )
+        set_login_cookies(response, access_token=access_token, refresh_token=refresh_token)
+        token = access_token
     return FingerprintChallengeResponse(status=status, device_id=device_id, token=token, challenge=challenge)
 
 
 @router.post("/device-verify", response_model=FingerprintVerifyResponse)
-def fingerprint_device_verify(body: FingerprintVerifyRequest, db: DbSession, request: Request) -> FingerprintVerifyResponse:
+def fingerprint_device_verify(
+    body: FingerprintVerifyRequest,
+    db: DbSession,
+    request: Request,
+    response: Response,
+) -> FingerprintVerifyResponse:
     """Verify signed challenge for device and return auth token."""
     status, token = fingerprint_verify_sign(db, body.device_id, body.signature, get_ip(request=request))
+    if status == "200":
+        user_id = get_id_from_token(token)
+        user = db.get(User, user_id) if user_id else None
+        if user is None:
+            raise AppError("USER_NOT_FOUND", "User not found.", 401)
+        access_token, refresh_token = create_login_session_and_tokens(
+            db,
+            user=user,
+            ip=get_ip(request),
+            user_agent=request.headers.get("user-agent"),
+        )
+        set_login_cookies(response, access_token=access_token, refresh_token=refresh_token)
+        token = access_token
     return FingerprintVerifyResponse(status=status, token=token)
 
 

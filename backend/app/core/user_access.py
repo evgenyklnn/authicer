@@ -12,6 +12,6 @@ def ensure_user_not_banned(is_active: bool, ban_until: datetime | None) -> bool:
         return True
 
     if not is_active:
-        raise AppError("USER_NOT_FOUND", "User not found.", 401)
+        raise AppError("USER_BANNED", "User is banned.", 403)
 
     return False

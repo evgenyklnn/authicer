@@ -136,6 +136,8 @@ export type AdminUserOut = {
   role?: string;
   created_at?: string;
   last_login_at?: string | null;
+  has_active_session?: boolean;
+  active_sessions_count?: number;
 };
 
 export type AdminUsersResponse = {
@@ -189,4 +191,10 @@ export type AdminBanResponse = {
 export type AdminRoleResponse = {
   status: string;
   message: string;
+};
+
+export type AdminSessionsRevokeResponse = {
+  status: string;
+  message: string;
+  revoked_sessions_count: number;
 };

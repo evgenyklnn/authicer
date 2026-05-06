@@ -2,29 +2,17 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { getMe } from "@/shared/api/me";
-import { readJwtRole } from "@/shared/jwt";
-import { getAccessToken } from "@/shared/session";
+import { clearSession, getAccessToken } from "@/shared/session";
 
 type Props = { children: ReactNode };
 
 export function RequireAdmin({ children }: Props) {
   const token = getAccessToken();
-  const role = token ? readJwtRole(token) : null;
   const location = useLocation();
   const [allowed, setAllowed] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (!token) {
-      setAllowed(false);
-      return;
-    }
-
-    if (role === "admin") {
-      setAllowed(true);
-      return;
-    }
-
-    if (role) {
       setAllowed(false);
       return;
     }
@@ -35,6 +23,7 @@ export function RequireAdmin({ children }: Props) {
         const me = await getMe(token);
         if (!cancelled) setAllowed(me.role === "admin");
       } catch {
+        clearSession();
         if (!cancelled) setAllowed(false);
       }
     })();
@@ -42,7 +31,7 @@ export function RequireAdmin({ children }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [role, token]);
+  }, [token]);
 
   if (!token) {
     return <Navigate to="/login" state={{ from: location.pathname }} replace />;

@@ -1,13 +1,28 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { logout } from "@/shared/api/auth";
 import { clearSession } from "@/shared/session";
 
 export function LogoutPage() {
   const nav = useNavigate();
 
   useEffect(() => {
-    clearSession();
-    nav("/login", { replace: true });
+    let cancelled = false;
+    (async () => {
+      try {
+        await logout();
+      } catch {
+        // Best-effort: still clear local session and continue redirect.
+      } finally {
+        clearSession();
+        if (!cancelled) {
+          nav("/login", { replace: true });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [nav]);
 
   return (

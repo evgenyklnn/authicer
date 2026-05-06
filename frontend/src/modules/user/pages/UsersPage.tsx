@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { banAdminUser, changeAdminUserRole, getAdminIncidents, getAdminIpLocations, getAdminUsers, unbanAdminUser } from "@/shared/api/admin";
+import {
+  banAdminUser,
+  changeAdminUserRole,
+  getAdminIncidents,
+  getAdminIpLocations,
+  getAdminUsers,
+  revokeAdminUserSessions,
+  unbanAdminUser,
+} from "@/shared/api/admin";
 import { ApiErrorDisplay } from "@/shared/components/ApiErrorDisplay";
 import { getAccessToken } from "@/shared/session";
 import type { AdminIncidentOut, AdminIpLocationOut, AdminUserOut } from "@/shared/api/types";
@@ -338,6 +346,7 @@ export function UsersPage() {
               <div className="dc-key-table__head dc-key-table__head--users" role="row">
                 <div role="columnheader">ID</div>
                 <div role="columnheader">Last login</div>
+                <div role="columnheader">Sessions</div>
                 <div role="columnheader">Status</div>
                 <div role="columnheader" aria-label="Actions" />
               </div>
@@ -348,6 +357,14 @@ export function UsersPage() {
                   </div>
                   <div role="cell">
                     <span className="dc-admin-last-login">{formatWhen(user.last_login_at)}</span>
+                  </div>
+                  <div role="cell">
+                    <div className="dc-device-status">
+                      <span className={`dc-status-chip dc-status-chip--${user.has_active_session ? "active" : "pending"}`}>
+                        {user.has_active_session ? "Online" : "Offline"}
+                      </span>
+                      <span className="dc-device-status__meta">{user.active_sessions_count ?? 0} active</span>
+                    </div>
                   </div>
                   <div role="cell">
                     <span className={`dc-status-chip dc-status-chip--${user.is_active ? "active" : "pending"}`}>
@@ -479,6 +496,16 @@ export function UsersPage() {
                 <dd>{selectedUser.is_active ? "Active" : "Banned"}</dd>
               </div>
               <div>
+                <dt>Sessions</dt>
+                <dd>
+                  <span className={`dc-status-chip dc-status-chip--${selectedUser.has_active_session ? "active" : "pending"}`}>
+                    {selectedUser.has_active_session ? "Online" : "Offline"}
+                  </span>
+                  {" "}
+                  ({selectedUser.active_sessions_count ?? 0} active)
+                </dd>
+              </div>
+              <div>
                 <dt>Last login</dt>
                 <dd>{formatWhen(selectedUser.last_login_at)}</dd>
               </div>
@@ -514,6 +541,33 @@ export function UsersPage() {
             ) : null}
 
             <div className="dc-modal__actions">
+              <button
+                type="button"
+                className="dc-btn dc-btn-ghost dc-btn-inline"
+                disabled={selectedActionBusy}
+                onClick={async () => {
+                  if (!token) return;
+                  if (!window.confirm(`Revoke all active sessions for ${selectedUser.email}?`)) return;
+                  setErr(null);
+                  setOkMsg(null);
+                  setActionBusyId(selectedUser.id);
+                  try {
+                    const res = await revokeAdminUserSessions(token, selectedUser.id);
+                    setOkMsg(
+                      res.revoked_sessions_count > 0
+                        ? `Revoked ${res.revoked_sessions_count} active session(s) for ${selectedUser.email}.`
+                        : `No active sessions to revoke for ${selectedUser.email}.`,
+                    );
+                    await refresh();
+                  } catch (e) {
+                    setErr(e);
+                  } finally {
+                    setActionBusyId(null);
+                  }
+                }}
+              >
+                {selectedActionBusy ? "Working..." : "Revoke sessions"}
+              </button>
               <button
                 type="button"
                 className="dc-btn dc-btn-ghost dc-btn-inline"

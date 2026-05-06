@@ -5,6 +5,7 @@ import type {
   AdminIncidentsResponse,
   AdminIpLocationsResponse,
   AdminRoleResponse,
+  AdminSessionsRevokeResponse,
   AdminUsersResponse,
 } from "./types";
 
@@ -67,5 +68,12 @@ export function changeAdminUserRole(accessToken: string, userId: string, body: A
     method: "POST",
     headers: bearer(accessToken),
     body: JSON.stringify(body),
+  });
+}
+
+export function revokeAdminUserSessions(accessToken: string, userId: string) {
+  return fetchJson<AdminSessionsRevokeResponse>(`${ADMIN}/users/${encodeURIComponent(userId)}/sessions/revoke`, {
+    method: "POST",
+    headers: bearer(accessToken),
   });
 }

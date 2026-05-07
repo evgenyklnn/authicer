@@ -6,6 +6,7 @@ import jwt
 from datetime import datetime, timedelta, timezone
 from base64 import b64encode, urlsafe_b64decode, urlsafe_b64encode
 from cryptography.hazmat.primitives.asymmetric import ed25519
+from cryptography.hazmat.primitives import serialization
 
 from app.core.config import settings
 from app.models.user import UserRole
@@ -131,3 +132,36 @@ def verify_signature(public_key_bytes: bytes, message: bytes, signature_b64: str
     except Exception as e:
         print("VERIFY ERROR:", e)
         return False
+
+
+def verify_api_secret_matches_public_key(secret_key_b64: str, public_key_bytes: bytes) -> bool:
+    """
+    Validate that the provided API secret (base64 seed/private key bytes)
+    corresponds to the stored API public key.
+    """
+    try:
+        seed = _urlsafe_b64decode_nopad(secret_key_b64)
+        private_key = ed25519.Ed25519PrivateKey.from_private_bytes(seed)
+        derived_public = private_key.public_key().public_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PublicFormat.Raw,
+        )
+        return secrets.compare_digest(derived_public, public_key_bytes)
+    except Exception:
+        return False
+
+
+def derive_public_key_from_api_secret(secret_key_b64: str) -> bytes | None:
+    """
+    Derive Ed25519 public key bytes from API secret (base64 private seed bytes).
+    Returns None when secret is malformed.
+    """
+    try:
+        seed = _urlsafe_b64decode_nopad(secret_key_b64)
+        private_key = ed25519.Ed25519PrivateKey.from_private_bytes(seed)
+        return private_key.public_key().public_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PublicFormat.Raw,
+        )
+    except Exception:
+        return None

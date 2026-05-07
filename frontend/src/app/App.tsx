@@ -36,7 +36,8 @@ export default function App() {
           <Route path="/totp-setup" element={<TotpSetupPage />} />
           <Route path="/app/settings" element={<SettingsMenuPage />} />
           <Route path="/app/settings/profile" element={<SettingsPage />} />
-          <Route path="/api-keys" element={<ApiKeysPage />} />
+          <Route path="/api-keys" element={<Navigate to="/app/api-keys" replace />} />
+          <Route path="/app/api-keys" element={<ApiKeysPage />} />
           <Route path="/devices" element={<DevicesPage />} />
           <Route
             path="/flvby"

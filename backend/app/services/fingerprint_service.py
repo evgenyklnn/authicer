@@ -72,18 +72,26 @@ def _add_challenge_db(db: Session, challenge_bytes: bytes, device_id: UUID, ttl_
     except Exception:
         return False
 
-def fingerprint_check_device_status(db: Session, email: str, fingerprint: str, ip: str) -> tuple[str, str, str | None]:
+def fingerprint_check_device_status(
+    db: Session,
+    email: str,
+    fingerprint: str,
+    ip: str,
+    api_key_id: UUID | None = None,
+) -> tuple[str, str, str | None, str | None]:
     fingerprint_hash = hashlib.sha256(fingerprint.encode('utf-8')).digest()
     email_norm = str(email).lower().strip()
-    device = (
+    query = (
         db.query(Device)
         .join(User, Device.user_id == User.id)
         .filter(
             Device.fingerprint_hash == fingerprint_hash,
             User.email == email_norm,
         )
-        .first()
     )
+    if api_key_id is not None:
+        query = query.filter(Device.api_key_id == api_key_id)
+    device = query.first()
     if not device:
         raise AppError("DEVICE_NOT_FOUND", "Device not registered", 404)
 
@@ -125,11 +133,17 @@ def fingerprint_check_device_status(db: Session, email: str, fingerprint: str, i
         token = create_access_token(user.id, user.email, user.role)
         return ("200", str(device.id), token, None)
 
-def fingerprint_verify_sign(db: Session, device_id: str, sign: str, ip: str) -> tuple[str, str]:
+def fingerprint_verify_sign(
+    db: Session,
+    device_id: str,
+    sign: str,
+    ip: str,
+    api_key_id: UUID | None = None,
+) -> tuple[str, str]:
     device = db.query(Device).filter(
         Device.id == device_id,
     ).first()
-    if not device:
+    if not device or (api_key_id is not None and device.api_key_id != api_key_id):
         raise AppError(
             "DEVICE_NOT_FOUND",
             "API key not found",

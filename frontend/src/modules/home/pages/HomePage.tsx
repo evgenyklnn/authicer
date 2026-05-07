@@ -126,6 +126,8 @@ export function HomePage() {
       <p className="dc-hero-links">
         <Link to="/app/settings/profile">Profile settings</Link>
         {" · "}
+        <Link to="/app/api-keys">Get API key</Link>
+        {" · "}
         <Link to="/totp-setup">2FA security</Link>
       </p>
     </div>

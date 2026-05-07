@@ -15,9 +15,9 @@ export function SettingsMenuPage() {
           <div className="dc-menu-item__title">Devices</div>
           <div className="dc-menu-item__sub">Fingerprint registration</div>
         </Link>
-        <Link to="/api-keys" className="dc-menu-item" role="listitem">
-          <div className="dc-menu-item__title">Keys</div>
-          <div className="dc-menu-item__sub">Manage API keys</div>
+        <Link to="/app/api-keys" className="dc-menu-item" role="listitem">
+          <div className="dc-menu-item__title">API keys</div>
+          <div className="dc-menu-item__sub">Create and copy external API key</div>
         </Link>
         <Link to="/totp-setup" className="dc-menu-item" role="listitem">
           <div className="dc-menu-item__title">TOTP</div>

@@ -22,7 +22,7 @@ class FingerprintRegisterRequest(BaseModel):
     user_id: str
     app_id: str
     fingerprint: str
-    key_id: str # id_key
+    key_id: Optional[str] = None  # optional for public API (secret-only auth)
 
 class FingerprintRegisterResponse(BaseModel):
     status: str 

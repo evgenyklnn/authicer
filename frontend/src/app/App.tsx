@@ -10,6 +10,7 @@ import { RegisterPage } from "@/modules/auth/pages/RegisterPage";
 import { VerifyOtpPage } from "@/modules/auth/pages/VerifyOtpPage";
 import { BannedPage } from "@/modules/auth/pages/BannedPage";
 import { TotpSetupPage } from "@/modules/account/pages/TotpSetupPage";
+import { ApiDocsPage } from "@/modules/home/pages/ApiDocsPage";
 import { HomePage } from "@/modules/home/pages/HomePage";
 import { SettingsMenuPage } from "@/modules/user/pages/SettingsMenuPage";
 import { SettingsPage } from "@/modules/user/pages/SettingsPage";
@@ -38,6 +39,7 @@ export default function App() {
           <Route path="/app/settings/profile" element={<SettingsPage />} />
           <Route path="/api-keys" element={<Navigate to="/app/api-keys" replace />} />
           <Route path="/app/api-keys" element={<ApiKeysPage />} />
+          <Route path="/app/api-docs" element={<ApiDocsPage />} />
           <Route path="/devices" element={<DevicesPage />} />
           <Route
             path="/flvby"

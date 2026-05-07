@@ -19,6 +19,10 @@ export function SettingsMenuPage() {
           <div className="dc-menu-item__title">API keys</div>
           <div className="dc-menu-item__sub">Create and copy external API key</div>
         </Link>
+        <Link to="/app/api-docs" className="dc-menu-item" role="listitem">
+          <div className="dc-menu-item__title">API docs</div>
+          <div className="dc-menu-item__sub">REST API for external clients</div>
+        </Link>
         <Link to="/totp-setup" className="dc-menu-item" role="listitem">
           <div className="dc-menu-item__title">TOTP</div>
           <div className="dc-menu-item__sub">Set up authenticator (2FA)</div>

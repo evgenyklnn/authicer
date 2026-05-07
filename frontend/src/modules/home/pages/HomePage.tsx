@@ -128,6 +128,8 @@ export function HomePage() {
         {" · "}
         <Link to="/app/api-keys">Get API key</Link>
         {" · "}
+        <Link to="/app/api-docs">API docs</Link>
+        {" · "}
         <Link to="/totp-setup">2FA security</Link>
       </p>
     </div>

@@ -1,5 +1,6 @@
 import re
 from uuid import UUID
+from datetime import datetime
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -25,3 +26,15 @@ class ChangePasswordRequest(BaseModel):
         if not re.search(r"\d", v):
             raise ValueError("Password must contain at least one digit")
         return v
+
+
+class DocumentOut(BaseModel):
+    id: str
+    name: str
+    size_bytes: int
+    created_at: datetime
+
+
+class DocumentsListResponse(BaseModel):
+    status: str
+    documents: list[DocumentOut]

@@ -1,5 +1,5 @@
 import { ApiError, fetchJson } from "./client";
-import type { MeResponse } from "./types";
+import type { DocumentsListResponse, MeResponse } from "./types";
 
 function bearer(token: string): HeadersInit {
   return { Authorization: `Bearer ${token}` };
@@ -96,4 +96,47 @@ export async function fetchAvatarBlobUrl(accessToken: string): Promise<string | 
   }
   const blob = await res.blob();
   return URL.createObjectURL(blob);
+}
+
+export async function uploadDocument(accessToken: string, file: File) {
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch("/api/v1/me/documents", {
+    method: "POST",
+    headers: bearer(accessToken) as Record<string, string>,
+    body,
+  });
+  if (res.ok) return;
+  const text = await res.text();
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text) as unknown;
+    } catch {
+      /* ignore */
+    }
+  }
+  const err = data as { error?: { code: string; message: string; requestId: string } } | null;
+  if (err?.error?.code && err.error.message) {
+    throw new ApiError(res.status, {
+      code: err.error.code,
+      message: err.error.message,
+      requestId: err.error.requestId ?? res.headers.get("X-Request-Id") ?? "",
+    });
+  }
+  throw new Error(`HTTP ${res.status}`);
+}
+
+export function getDocuments(accessToken: string) {
+  return fetchJson<DocumentsListResponse>("/api/v1/me/documents", {
+    headers: bearer(accessToken),
+  });
+}
+
+export function deleteDocument(accessToken: string, documentId: string) {
+  return fetchJson<void>(`/api/v1/me/documents/${encodeURIComponent(documentId)}`, {
+    method: "DELETE",
+    headers: bearer(accessToken),
+    skipJson: true,
+  });
 }

@@ -11,13 +11,16 @@ import { Link } from "react-router-dom";
 import { ApiErrorDisplay } from "@/shared/components/ApiErrorDisplay";
 import {
   changePassword,
+  deleteDocument,
   deleteAvatar,
   fetchAvatarBlobUrl,
+  getDocuments,
   getMe,
+  uploadDocument,
   uploadAvatar,
 } from "@/shared/api/me";
 import { getAccessToken } from "@/shared/session";
-import type { MeResponse } from "@/shared/api/types";
+import type { DocumentOut, MeResponse } from "@/shared/api/types";
 
 export function SettingsPage() {
   const token = getAccessToken()!;
@@ -36,6 +39,10 @@ export function SettingsPage() {
 
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarErr, setAvatarErr] = useState<unknown>(null);
+  const [documents, setDocuments] = useState<DocumentOut[]>([]);
+  const [docsBusy, setDocsBusy] = useState(false);
+  const [docsErr, setDocsErr] = useState<unknown>(null);
+  const docsInputId = useId();
 
   const avatarObjectUrlRef = useRef<string | null>(null);
   /** After upload we already show a local blob URL; skip redundant GET /me/avatar. */
@@ -189,6 +196,44 @@ export function SettingsPage() {
     }
   }
 
+  async function refreshDocuments() {
+    const res = await getDocuments(token);
+    setDocuments(res.documents ?? []);
+  }
+
+  useEffect(() => {
+    void refreshDocuments();
+  }, [token]);
+
+  async function onUploadDocument(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setDocsErr(null);
+    setDocsBusy(true);
+    try {
+      await uploadDocument(token, file);
+      await refreshDocuments();
+    } catch (err) {
+      setDocsErr(err);
+    } finally {
+      setDocsBusy(false);
+    }
+  }
+
+  async function onDeleteDocument(id: string) {
+    setDocsErr(null);
+    setDocsBusy(true);
+    try {
+      await deleteDocument(token, id);
+      await refreshDocuments();
+    } catch (err) {
+      setDocsErr(err);
+    } finally {
+      setDocsBusy(false);
+    }
+  }
+
   if (loadErr) {
     return (
       <div className="dc-card">
@@ -328,6 +373,65 @@ export function SettingsPage() {
             {passBusy ? "Updating…" : "Update password"}
           </button>
         </form>
+      </section>
+
+      <section className="dc-settings-section" aria-labelledby="settings-documents-heading">
+        <h2 id="settings-documents-heading" className="dc-settings-h2">
+          Documents
+        </h2>
+        <p className="dc-sub" style={{ marginBottom: "0.75rem" }}>
+          Upload any files about yourself.
+        </p>
+        {docsErr ? <ApiErrorDisplay error={docsErr} /> : null}
+        <div className="dc-avatar-actions" style={{ marginBottom: "0.85rem" }}>
+          <input
+            id={docsInputId}
+            type="file"
+            className="sr-only"
+            onChange={onUploadDocument}
+            disabled={docsBusy}
+          />
+          <label htmlFor={docsInputId} className="dc-btn dc-btn-primary dc-btn-inline">
+            {docsBusy ? "Uploading…" : "Upload document"}
+          </label>
+        </div>
+        {documents.length === 0 ? (
+          <p className="dc-sub" style={{ margin: 0 }}>
+            No documents uploaded yet.
+          </p>
+        ) : (
+          <ul className="dc-key-list" style={{ marginTop: 0 }}>
+            {documents.map((doc) => (
+              <li key={doc.id}>
+                <div>
+                  <div style={{ fontWeight: 700 }}>{doc.name}</div>
+                  <div className="dc-sub" style={{ margin: "0.2rem 0 0", fontSize: "0.78rem" }}>
+                    {(doc.size_bytes / 1024).toFixed(1)} KB · {new Date(doc.created_at).toLocaleString()}
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: "0.45rem" }}>
+                  <a
+                    className="dc-btn dc-btn-ghost dc-btn-inline"
+                    style={{ textDecoration: "none" }}
+                    href={`/api/v1/me/documents/${encodeURIComponent(doc.id)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open
+                  </a>
+                  <button
+                    type="button"
+                    className="dc-btn dc-btn-ghost dc-btn-inline"
+                    disabled={docsBusy}
+                    onClick={() => void onDeleteDocument(doc.id)}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <p className="dc-sub" style={{ marginBottom: 0, marginTop: "1.25rem" }}>

@@ -128,6 +128,18 @@ export type MeResponse = {
   avatar_url: string | null;
 };
 
+export type DocumentOut = {
+  id: string;
+  name: string;
+  size_bytes: number;
+  created_at: string;
+};
+
+export type DocumentsListResponse = {
+  status: string;
+  documents: DocumentOut[];
+};
+
 export type AdminUserOut = {
   id: string;
   email: string;

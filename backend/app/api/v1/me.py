@@ -4,13 +4,18 @@ from uuid import UUID
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.exceptions import AppError
-from app.schemas.me import ChangePasswordRequest, MeResponse
+from app.schemas.me import ChangePasswordRequest, DocumentsListResponse, MeResponse
 from app.schemas.session import SessionsListResponse, SessionOut, SessionRevokeResponse
 from app.services.me_service import (
     avatar_path_for,
     avatar_url_for,
     change_password,
+    create_document_target,
+    delete_document,
     delete_avatar,
+    document_out_from_path,
+    get_document_path,
+    list_documents,
     save_avatar,
     validate_avatar_upload,
 )
@@ -95,3 +100,43 @@ def me_sessions_revoke(db: DbSession, user: CurrentUser, session_id: UUID) -> Se
     if not ok:
         raise AppError("SESSION_NOT_FOUND", "Session not found.", 404)
     return SessionRevokeResponse(status="ok", message="Session revoked.")
+
+
+@router.post("/me/documents", status_code=201)
+async def upload_document(db: DbSession, user: CurrentUser, file: UploadFile = File(...)) -> dict[str, object]:
+    """
+    Upload arbitrary user document (any extension, no size limit).
+    """
+    doc_id, display_name, target = create_document_target(user, file.filename)
+    with target.open("wb") as out:
+        while True:
+            chunk = await file.read(1024 * 1024)  # 1MB chunks
+            if not chunk:
+                break
+            out.write(chunk)
+    doc = document_out_from_path(doc_id, display_name, target)
+    db.add(user)
+    db.commit()
+    return {"status": "ok", "document": doc.model_dump()}
+
+
+@router.get("/me/documents", response_model=DocumentsListResponse)
+def get_documents(user: CurrentUser) -> DocumentsListResponse:
+    return DocumentsListResponse(status="ok", documents=list_documents(user))
+
+
+@router.get("/me/documents/{document_id}")
+def download_document(user: CurrentUser, document_id: str) -> FileResponse:
+    path = get_document_path(user, document_id)
+    if path is None:
+        raise AppError("DOCUMENT_NOT_FOUND", "Document not found.", 404)
+    download_name = path.name.split("__", 1)[1] if "__" in path.name else path.name
+    return FileResponse(path=path, filename=download_name)
+
+
+@router.delete("/me/documents/{document_id}", status_code=204)
+def remove_document(user: CurrentUser, document_id: str) -> None:
+    ok = delete_document(user, document_id)
+    if not ok:
+        raise AppError("DOCUMENT_NOT_FOUND", "Document not found.", 404)
+    return None

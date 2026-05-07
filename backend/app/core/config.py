@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     bcrypt_rounds: int = 12
 
     oauth_callback_url: str = ""
-    oauth_success_redirect_url: str = "http://localhost:5173/oauth/success"
+    oauth_success_redirect_url: str = "http://127.0.0.1/oauth/success"
     oauth_state_expire_minutes: int = 10
     oauth_google_client_id: str = ""
     oauth_google_client_secret: str = ""

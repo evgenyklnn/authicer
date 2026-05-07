@@ -15,6 +15,10 @@ type PendingDeviceChallenge = {
   challenge: string;
 };
 
+function startOAuth(provider: "google" | "github") {
+  window.location.href = `/api/v1/auth/oauth/${provider}/authorize`;
+}
+
 function base64ToBytes(b64: string): Uint8Array {
   const bin = atob(b64);
   const out = new Uint8Array(bin.length);
@@ -174,9 +178,32 @@ export function LoginPage() {
       <div className="dc-divider">or</div>
 
       <div className="dc-row" style={{ marginTop: 0 }}>
-        <Link to="/oauth" className="dc-btn dc-btn-ghost" style={{ flex: 1, textAlign: "center" }}>
-          OAuth
-        </Link>
+        <div className="dc-oauth-squares" aria-label="OAuth providers">
+          <button
+            type="button"
+            className="dc-oauth-square dc-oauth-square--google"
+            onClick={() => startOAuth("google")}
+            title="Continue with Google"
+            aria-label="Continue with Google"
+          >
+            <span className="dc-oauth-square__icon" aria-hidden>
+              G
+            </span>
+            <span className="dc-oauth-square__label">Google</span>
+          </button>
+          <button
+            type="button"
+            className="dc-oauth-square dc-oauth-square--github"
+            onClick={() => startOAuth("github")}
+            title="Continue with GitHub"
+            aria-label="Continue with GitHub"
+          >
+            <span className="dc-oauth-square__icon" aria-hidden>
+              GH
+            </span>
+            <span className="dc-oauth-square__label">GitHub</span>
+          </button>
+        </div>
         <button
           type="button"
           className="dc-btn dc-btn-ghost"

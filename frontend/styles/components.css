@@ -321,6 +321,62 @@
   gap: 0.6rem;
 }
 
+.dc-oauth-squares {
+  flex: 1;
+  display: flex;
+  gap: 0.65rem;
+}
+
+.dc-oauth-square {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid rgba(12, 40, 50, 0.16);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--dc-navy-soft);
+  border-radius: 10px;
+  padding: 0.55rem 0.45rem;
+  display: grid;
+  justify-items: center;
+  gap: 0.28rem;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.08s;
+}
+
+.dc-oauth-square:hover {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(6, 125, 95, 0.28);
+}
+
+.dc-oauth-square:active {
+  transform: scale(0.98);
+}
+
+.dc-oauth-square__icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  background: rgba(6, 20, 30, 0.08);
+}
+
+.dc-oauth-square__label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.dc-oauth-square--google .dc-oauth-square__icon {
+  color: #db4437;
+}
+
+.dc-oauth-square--github .dc-oauth-square__icon {
+  color: #24292e;
+}
+
 .dc-spinner {
   width: 1.1rem;
   height: 1.1rem;

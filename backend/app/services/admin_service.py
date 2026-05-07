@@ -1,51 +1,26 @@
 from datetime import datetime, timedelta, timezone
+from uuid import UUID
 
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError
-from app.core.security import get_id_from_token
-from app.core.user_access import ensure_user_not_banned
+from app.models.incident import IncidentRecord
+from app.models.session import UserSession
 from app.models.user import User, UserRole
-from app.services.notify_service import IncidentType, NotificationType, notify
-
-
-def is_admin(db: Session, authorization: str) -> bool:
-    if not authorization.startswith("Bearer "):
-        raise AppError(
-            "INVALID_AUTH",
-            "Invalid authorization header",
-            401,
-        )
-
-    access_token = authorization[7:]
-    user_id = get_id_from_token(access_token)
-    user = db.query(User).filter(User.id == user_id).first()
-    if user is None:
-        return False
-    should_reset_ban = ensure_user_not_banned(user.is_active, user.ban_until)
-    if should_reset_ban:
-        user.is_active = True
-        user.ban_until = None
-        db.commit()
-    return user is not None and user.role == UserRole.admin
+from app.schemas.admin import AdminIncidentOut, AdminIpLocationOut, UserOut
+from app.services.ip_service import ensure_ip_coordinates, get_all_ip_records
+from app.services.notify_service import IncidentType, NotificationType, get_incidents, notify
 
 
 def admin_ban_user(
     db: Session,
-    authorization: str,
     target_user_id: str,
     reason: str,
     message: str,
     time_ban: int,
     is_ban: bool,
 ) -> None:
-    if not is_admin(db, authorization=authorization):
-        raise AppError(
-            "USER_NOT_FOUND",
-            "User not found",
-            401,
-        )
-
     target_user = db.query(User).filter(User.id == target_user_id).first()
     if not target_user:
         raise AppError(
@@ -70,6 +45,19 @@ def admin_ban_user(
 
         target_user.is_active = False
         target_user.ban_until = datetime.now(timezone.utc) + timedelta(minutes=time_ban)
+        now = datetime.now(timezone.utc)
+        active_sessions = db.scalars(
+            select(UserSession).where(
+                and_(
+                    UserSession.user_id == target_user.id,
+                    UserSession.revoked_at.is_(None),
+                    UserSession.expires_at > now,
+                )
+            )
+        ).all()
+        for sess in active_sessions:
+            sess.revoked_at = now
+            db.add(sess)
         notify_message = f"Your account has been banned for {time_ban} minute(s)."
         action = "banned"
     else:
@@ -101,14 +89,7 @@ def admin_ban_user(
     db.commit()
 
 
-def admin_change_right_user(db: Session, authorization: str, target_user_id: str, reason: str, message: str) -> None:
-    if not is_admin(db, authorization=authorization):
-        raise AppError(
-            "USER_NOT_FOUND",
-            "User not found",
-            401,
-        )
-
+def admin_change_right_user(db: Session, target_user_id: str, reason: str, message: str) -> None:
     target_user = db.query(User).filter(User.id == target_user_id).first()
     if not target_user:
         raise AppError(
@@ -129,11 +110,137 @@ def admin_change_right_user(db: Session, authorization: str, target_user_id: str
     db.commit()
 
 
-def admin_get_users(db: Session, authorization: str) -> list[User]:
-    if not is_admin(db, authorization=authorization):
+def admin_delete_user(db: Session, target_user_id: str) -> None:
+    target_user = db.query(User).filter(User.id == target_user_id).first()
+    if not target_user:
         raise AppError(
-            "USER_NOT_FOUND",
-            "User not found",
-            401,
+            "TARGET_USER_NOT_FOUND",
+            "Target user not found",
+            404,
         )
-    return db.query(User).all()
+    db.delete(target_user)
+    db.commit()
+
+
+def admin_get_users(db: Session) -> list[UserOut]:
+    users = db.query(User).all()
+    now = datetime.now(timezone.utc)
+    sessions_count_rows = db.execute(
+        select(UserSession.user_id, func.count(UserSession.id))
+        .where(
+            and_(
+                UserSession.revoked_at.is_(None),
+                UserSession.expires_at > now,
+            )
+        )
+        .group_by(UserSession.user_id)
+    ).all()
+    sessions_count_by_user = {user_id: int(count) for user_id, count in sessions_count_rows}
+    return [
+        UserOut(
+            id=user.id,
+            email=user.email,
+            role=user.role,
+            created_at=user.created_at,
+            last_login_at=user.last_login_at,
+            is_active=user.is_active,
+            two_factor_enabled=user.two_factor_enabled,
+            has_active_session=sessions_count_by_user.get(user.id, 0) > 0,
+            active_sessions_count=sessions_count_by_user.get(user.id, 0),
+        )
+        for user in users
+    ]
+
+
+def admin_revoke_user_sessions(db: Session, *, target_user_id: str) -> int:
+    target_user = db.query(User).filter(User.id == target_user_id).first()
+    if not target_user:
+        raise AppError(
+            "TARGET_USER_NOT_FOUND",
+            "Target user not found",
+            404,
+        )
+
+    now = datetime.now(timezone.utc)
+    active_sessions = db.scalars(
+        select(UserSession).where(
+            and_(
+                UserSession.user_id == target_user.id,
+                UserSession.revoked_at.is_(None),
+                UserSession.expires_at > now,
+            )
+        )
+    ).all()
+    revoked_count = 0
+    for sess in active_sessions:
+        sess.revoked_at = now
+        db.add(sess)
+        revoked_count += 1
+    db.commit()
+    return revoked_count
+
+
+def admin_get_ip_locations(db: Session) -> list[AdminIpLocationOut]:
+    users_by_id = {user.id: user for user in db.query(User).all()}
+    locations: list[AdminIpLocationOut] = []
+
+    for ip_record in get_all_ip_records(db):
+        user = users_by_id.get(ip_record.user_id)
+        if user is None:
+            continue
+        enriched = ensure_ip_coordinates(db, ip_record)
+        locations.append(
+            AdminIpLocationOut(
+                id=enriched.id,
+                user_id=user.id,
+                email=user.email,
+                role=user.role,
+                is_active=user.is_active,
+                last_login_at=user.last_login_at,
+                ip=enriched.ip,
+                country=enriched.country,
+                latitude=enriched.latitude,
+                longitude=enriched.longitude,
+            )
+        )
+
+    return locations
+
+
+def admin_get_incidents(
+    db: Session,
+    *,
+    user_id: str | None = None,
+    incident_type: str | None = None,
+    notification_type: str | None = None,
+    limit: int = 100,
+) -> list[AdminIncidentOut]:
+    parsed_user_id: UUID | None = None
+    if user_id:
+        try:
+            parsed_user_id = UUID(user_id)
+        except ValueError as e:
+            raise AppError("INVALID_USER_ID", "Invalid user id.", 400) from e
+
+    incidents: list[IncidentRecord] = get_incidents(
+        db,
+        user_id=parsed_user_id,
+        incident_type=incident_type,
+        notification_type=notification_type,
+        limit=max(1, min(limit, 500)),
+    )
+    users_by_id = {user.id: user for user in db.query(User).all()}
+    return [
+        AdminIncidentOut(
+            id=incident.id,
+            user_id=incident.user_id,
+            email=users_by_id.get(incident.user_id).email if users_by_id.get(incident.user_id) else "Unknown user",
+            incident_type=incident.incident_type,
+            weight=incident.weight,
+            timestamp=incident.timestamp,
+            notification_type=incident.notification_type.value,
+            message=incident.message,
+            details=incident.details,
+        )
+        for incident in incidents
+    ]

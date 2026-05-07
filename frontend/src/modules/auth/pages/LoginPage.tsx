@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import FingerprintJS from "@fingerprintjs/fingerprintjs";
 import * as ed from "@noble/ed25519";
 import { login } from "@/shared/api/auth";
+import { resolvePostLoginPath } from "@/shared/auth-routing";
 import { deviceChallenge, deviceVerify } from "@/shared/api/fingerprint";
 import { ApiErrorDisplay } from "@/shared/components/ApiErrorDisplay";
 import { setAccessToken, setTotpPending } from "@/shared/session";
@@ -55,7 +56,7 @@ export function LoginPage() {
       } else {
         setAccessToken(res.access_token);
         setTotpPending(null);
-        nav("/");
+        nav(await resolvePostLoginPath(res.access_token));
       }
     } catch (e) {
       setErr(e);
@@ -83,7 +84,7 @@ export function LoginPage() {
         if (!res.token) throw new Error("Server returned status=200 without token.");
         setAccessToken(res.token);
         setTotpPending(null);
-        nav("/");
+        nav(await resolvePostLoginPath(res.token));
         return;
       }
 
@@ -127,7 +128,7 @@ export function LoginPage() {
 
       setAccessToken(ver.token);
       setTotpPending(null);
-      nav("/");
+      nav(await resolvePostLoginPath(ver.token));
     } catch (e) {
       setErr(e);
     } finally {

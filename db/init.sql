@@ -4,9 +4,9 @@ CREATE TABLE users (
     id UUID PRIMARY KEY,
     email VARCHAR(320) NOT NULL,
     password_hash VARCHAR(255),
-    ip_address VARCHAR(255),
     role user_role NOT NULL DEFAULT 'user'::user_role,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_login_at TIMESTAMPTZ,
     is_active BOOLEAN NOT NULL DEFAULT true,
     ban_until TIMESTAMPTZ,
     two_factor_enabled BOOLEAN NOT NULL DEFAULT false,
@@ -15,6 +15,18 @@ CREATE TABLE users (
 );
 
 CREATE UNIQUE INDEX ix_users_email ON users (email);
+
+CREATE TABLE user_ip_addresses (
+    id UUID PRIMARY KEY,
+    user_id UUID NOT NULL UNIQUE,
+    ip VARCHAR(255) NOT NULL,
+    country VARCHAR(255),
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_user_ip_addresses_user_id ON user_ip_addresses(user_id);
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
@@ -81,3 +93,24 @@ CREATE TABLE incidents (
 
 CREATE INDEX ix_incidents_user_id ON incidents(user_id);
 CREATE INDEX ix_incidents_timestamp ON incidents(timestamp);
+
+-- User sessions (refresh token store + revocation)
+CREATE TABLE user_sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL,
+    refresh_token_hash BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at TIMESTAMPTZ NOT NULL,
+    revoked_at TIMESTAMPTZ,
+    last_used_at TIMESTAMPTZ,
+    ip VARCHAR(255),
+    user_agent VARCHAR(512),
+    device_id UUID,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_user_sessions_user_id ON user_sessions(user_id);
+CREATE UNIQUE INDEX ux_user_sessions_refresh_token_hash ON user_sessions(refresh_token_hash);
+CREATE INDEX ix_user_sessions_expires_at ON user_sessions(expires_at);
+CREATE INDEX ix_user_sessions_revoked_at ON user_sessions(revoked_at);

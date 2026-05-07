@@ -1,10 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
-import { banAdminUser, changeAdminUserRole, getAdminUsers, unbanAdminUser } from "@/shared/api/admin";
-import { getMe } from "@/shared/api/me";
+import { Link } from "react-router-dom";
+import {
+  banAdminUser,
+  changeAdminUserRole,
+  deleteAdminUser,
+  getAdminIncidents,
+  getAdminIpLocations,
+  getAdminUsers,
+  revokeAdminUserSessions,
+  unbanAdminUser,
+} from "@/shared/api/admin";
 import { ApiErrorDisplay } from "@/shared/components/ApiErrorDisplay";
 import { getAccessToken } from "@/shared/session";
-import type { AdminUserOut } from "@/shared/api/types";
+import type { AdminIncidentOut, AdminIpLocationOut, AdminUserOut } from "@/shared/api/types";
 
 function maskHash(value?: string | null) {
   if (!value) return "Unavailable";
@@ -17,35 +25,91 @@ function shortId(value: string) {
   return `${value.slice(0, 8)}...${value.slice(-6)}`;
 }
 
+const FALLBACK_LATITUDE = -8;
+const FALLBACK_LONGITUDE = -140;
+
+function formatWhen(value?: string | null) {
+  if (!value) return "Never";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Unknown";
+  return new Intl.DateTimeFormat(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function formatCoordinates(latitude: number | null, longitude: number | null) {
+  if (latitude == null || longitude == null) return "Coordinates unavailable";
+  const ns = latitude >= 0 ? "N" : "S";
+  const ew = longitude >= 0 ? "E" : "W";
+  return `${Math.abs(latitude).toFixed(2)}° ${ns}, ${Math.abs(longitude).toFixed(2)}° ${ew}`;
+}
+
+function isLocationRenderable(location: AdminIpLocationOut) {
+  return location.latitude != null && location.longitude != null;
+}
+
+function prettyIncidentType(value: string) {
+  return value.replaceAll("_", " ");
+}
+
+function serializeDetails(value: Record<string, unknown> | string | null) {
+  if (value == null) return "No details";
+  if (typeof value === "string") return value;
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return "Unable to render details";
+  }
+}
+
 export function UsersPage() {
   const token = getAccessToken();
   const [loading, setLoading] = useState(true);
-  const [authorized, setAuthorized] = useState<boolean | null>(null);
   const [err, setErr] = useState<unknown>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
   const [users, setUsers] = useState<AdminUserOut[]>([]);
+  const [locations, setLocations] = useState<AdminIpLocationOut[]>([]);
+  const [incidents, setIncidents] = useState<AdminIncidentOut[]>([]);
+  const [incidentTypeFilter, setIncidentTypeFilter] = useState("");
+  const [incidentLevelFilter, setIncidentLevelFilter] = useState("");
+  const [incidentLimit, setIncidentLimit] = useState("100");
+  const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [selectedUser, setSelectedUser] = useState<AdminUserOut | null>(null);
+  const [selectedIncident, setSelectedIncident] = useState<AdminIncidentOut | null>(null);
   const [banReason, setBanReason] = useState("");
   const [banDuration, setBanDuration] = useState("60");
 
   async function refresh() {
-    if (!token) return;
+    if (!token) {
+      setLoading(false);
+      return;
+    }
     setErr(null);
     setLoading(true);
     try {
-      const me = await getMe(token);
-      const admin = me.role === "admin";
-      setAuthorized(admin);
-      if (!admin) {
-        setUsers([]);
-        return;
-      }
-
-      const res = await getAdminUsers(token);
-      setUsers(res.users ?? []);
+      const parsedIncidentLimit = Number.parseInt(incidentLimit, 10);
+      const [usersRes, locationsRes, incidentsRes] = await Promise.all([
+        getAdminUsers(token),
+        getAdminIpLocations(token),
+        getAdminIncidents(token, {
+          incident_type: incidentTypeFilter || undefined,
+          notification_type: incidentLevelFilter || undefined,
+          limit: Number.isNaN(parsedIncidentLimit) ? 100 : parsedIncidentLimit,
+        }),
+      ]);
+      setUsers(usersRes.users ?? []);
+      setLocations(locationsRes.locations ?? []);
+      setIncidents(incidentsRes.incidents ?? []);
     } catch (e) {
       setErr(e);
+      setUsers([]);
+      setLocations([]);
+      setIncidents([]);
     } finally {
       setLoading(false);
     }
@@ -61,14 +125,47 @@ export function UsersPage() {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [incidentLevelFilter, incidentLimit, incidentTypeFilter, token]);
 
   const rows = useMemo(() => {
     return [...users].sort((a, b) => a.email.localeCompare(b.email));
   }, [users]);
 
+  const sortedLocations = useMemo(() => {
+    return [...locations].sort((a, b) => {
+      const countryA = a.country ?? "";
+      const countryB = b.country ?? "";
+      if (countryA !== countryB) return countryA.localeCompare(countryB);
+      return a.email.localeCompare(b.email);
+    });
+  }, [locations]);
+
+  const mapLocations = useMemo(() => {
+    return sortedLocations.filter(isLocationRenderable);
+  }, [sortedLocations]);
+
+  const selectedLocation = useMemo(() => {
+    return sortedLocations.find((location) => location.id === selectedLocationId) ?? null;
+  }, [selectedLocationId, sortedLocations]);
+
+  const selectedMapSrc = useMemo(() => {
+    if (!selectedLocation) return null;
+    const latitude = selectedLocation.latitude ?? FALLBACK_LATITUDE;
+    const longitude = selectedLocation.longitude ?? FALLBACK_LONGITUDE;
+    const delta = 0.18;
+    const left = longitude - delta;
+    const right = longitude + delta;
+    const top = latitude + delta;
+    const bottom = latitude - delta;
+    const marker = `${latitude},${longitude}`;
+    return `https://www.openstreetmap.org/export/embed.html?bbox=${left}%2C${bottom}%2C${right}%2C${top}&layer=mapnik&marker=${marker}`;
+  }, [selectedLocation]);
+
   const selectedIsAdmin = selectedUser?.role === "admin";
   const selectedActionBusy = actionBusyId === selectedUser?.id;
+  const uniqueIncidentTypes = useMemo(() => {
+    return [...new Set(incidents.map((incident) => incident.incident_type))].sort();
+  }, [incidents]);
 
   useEffect(() => {
     if (!selectedUser) return;
@@ -76,14 +173,26 @@ export function UsersPage() {
     setBanDuration("60");
   }, [selectedUser]);
 
-  if (!token) return null;
-  if (authorized === false) return <Navigate to="/app/settings" replace />;
+  useEffect(() => {
+    if (sortedLocations.length === 0) {
+      setSelectedLocationId(null);
+      return;
+    }
+    if (!selectedLocationId || !sortedLocations.some((location) => location.id === selectedLocationId)) {
+      setSelectedLocationId(sortedLocations[0].id);
+    }
+  }, [selectedLocationId, sortedLocations]);
 
   return (
     <div className="dc-card">
-      <h1>Users</h1>
-      <p className="dc-sub">Admin-only view of registered users.</p>
+      <h1>Admin panel</h1>
+      <p className="dc-sub">Administrative overview of user access, latest sign-ins, account status, and saved login IPs.</p>
 
+      {!token ? (
+        <p className="dc-alert" role="status">
+          Sign in first to use this page.
+        </p>
+      ) : null}
       {err ? <ApiErrorDisplay error={err} /> : null}
       {okMsg ? (
         <p
@@ -97,37 +206,259 @@ export function UsersPage() {
 
       {loading ? (
         <p className="dc-sub">Loading...</p>
-      ) : rows.length === 0 ? (
+      ) : !token ? null : err ? null : rows.length === 0 ? (
         <p className="dc-sub">No users found.</p>
       ) : (
-        <div className="dc-key-table" role="table" aria-label="Users list">
-          <div className="dc-key-table__head dc-key-table__head--users" role="row">
-            <div role="columnheader">ID</div>
-            <div role="columnheader">Status</div>
-            <div role="columnheader" aria-label="Actions" />
-          </div>
-          {rows.map((user) => (
-            <div className="dc-key-table__row dc-key-table__row--users" role="row" key={user.id}>
-              <div role="cell" title={user.id}>
-                <code className="dc-key-table__mono">{shortId(user.id)}</code>
+        <>
+          <section className="dc-admin-map">
+            <div className="dc-admin-map__hero">
+              <div>
+                <span className="dc-hero-eyebrow">Administrative panel</span>
+                <h2 className="dc-settings-h2 dc-admin-map__title">Last login location</h2>
+                <p className="dc-sub dc-admin-map__sub">
+                  Review the latest saved login IP for the selected account and compare it with user status and last sign-in activity.
+                </p>
               </div>
-              <div role="cell">
-                <span className={`dc-status-chip dc-status-chip--${user.is_active ? "active" : "pending"}`}>
-                  {user.is_active ? "Active" : "Banned"}
-                </span>
-              </div>
-              <div role="cell" className="dc-key-table__actions">
-                <button
-                  type="button"
-                  className="dc-btn dc-btn-ghost dc-btn-inline"
-                  onClick={() => setSelectedUser(user)}
-                >
-                  View
-                </button>
+              <div className="dc-admin-map__stats">
+                <div className="dc-admin-map__stat">
+                  <span className="dc-admin-map__stat-label">Tracked IPs</span>
+                  <strong>{locations.length}</strong>
+                </div>
+                <div className="dc-admin-map__stat">
+                  <span className="dc-admin-map__stat-label">Mapped</span>
+                  <strong>{mapLocations.length}</strong>
+                </div>
+                <div className="dc-admin-map__stat">
+                  <span className="dc-admin-map__stat-label">Countries</span>
+                  <strong>{new Set(locations.map((location) => location.country).filter(Boolean)).size}</strong>
+                </div>
               </div>
             </div>
-          ))}
-        </div>
+
+            <div className="dc-admin-map__layout">
+              <div className="dc-admin-map__canvas">
+                <div className="dc-location-map-wrap dc-admin-map__frame-wrap" aria-live="polite">
+                  {selectedMapSrc ? (
+                    <iframe
+                      title={selectedLocation ? `Map for ${selectedLocation.ip}` : "IP location map"}
+                      src={selectedMapSrc}
+                      className="dc-location-map dc-admin-map__frame"
+                      loading="lazy"
+                      referrerPolicy="no-referrer-when-downgrade"
+                    />
+                  ) : (
+                    <div className="dc-admin-map__empty">
+                      <p className="dc-sub" style={{ marginBottom: 0 }}>
+                        Choose an IP to preview it on the map.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="dc-admin-map__sidebar">
+                <label className="dc-field" style={{ marginBottom: "0.75rem" }}>
+                  <span>Choose IP</span>
+                  <select
+                    className="dc-input"
+                    value={selectedLocationId ?? ""}
+                    onChange={(e) => setSelectedLocationId(e.target.value)}
+                    disabled={sortedLocations.length === 0}
+                  >
+                    {sortedLocations.map((location) => (
+                      <option key={location.id} value={location.id}>
+                        {location.email} - {location.ip}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                {selectedLocation ? (
+                  <div className="dc-admin-map__detail">
+                    <div className="dc-admin-map__detail-head">
+                      <div>
+                        <div className="dc-admin-map__detail-email">{selectedLocation.email}</div>
+                        <div className="dc-admin-map__detail-ip">{selectedLocation.ip}</div>
+                      </div>
+                      <span className={`dc-status-chip dc-status-chip--${selectedLocation.is_active ? "active" : "pending"}`}>
+                        {selectedLocation.is_active ? "Active" : "Banned"}
+                      </span>
+                    </div>
+
+                    <dl className="dc-settings-dl">
+                      <div>
+                        <dt>Last login</dt>
+                        <dd>{formatWhen(selectedLocation.last_login_at)}</dd>
+                      </div>
+                      <div>
+                        <dt>Country</dt>
+                        <dd>{selectedLocation.country ?? "Unavailable"}</dd>
+                      </div>
+                      <div>
+                        <dt>Role</dt>
+                        <dd>{selectedLocation.role}</dd>
+                      </div>
+                      <div>
+                        <dt>Coordinates</dt>
+                        <dd>{formatCoordinates(selectedLocation.latitude, selectedLocation.longitude)}</dd>
+                      </div>
+                      <div>
+                        <dt>Map point</dt>
+                        <dd>{selectedLocation.latitude == null || selectedLocation.longitude == null ? "Fallback ocean marker" : "Exact coordinates"}</dd>
+                      </div>
+                      <div>
+                        <dt>User ID</dt>
+                        <dd><code className="dc-key-table__mono">{shortId(selectedLocation.user_id)}</code></dd>
+                      </div>
+                    </dl>
+                  </div>
+                ) : (
+                  <p className="dc-sub" style={{ marginBottom: 0 }}>
+                    Select a saved IP to inspect its location details.
+                  </p>
+                )}
+
+                <div className="dc-admin-map__list" role="list" aria-label="IP locations">
+                  {sortedLocations.map((location) => {
+                    const selected = location.id === selectedLocationId;
+                    return (
+                      <button
+                        key={location.id}
+                        type="button"
+                        role="listitem"
+                        className={`dc-admin-map__list-item${selected ? " is-selected" : ""}`}
+                        onClick={() => setSelectedLocationId(location.id)}
+                      >
+                        <strong>{location.country ?? "Unknown region"}</strong>
+                        <span>{location.email}</span>
+                        <span>Last login: {formatWhen(location.last_login_at)}</span>
+                        <code>{location.ip}</code>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="dc-settings-section">
+            <h2 className="dc-settings-h2">User management</h2>
+            <div className="dc-key-table" role="table" aria-label="Users list">
+              <div className="dc-key-table__head dc-key-table__head--users" role="row">
+                <div role="columnheader">ID</div>
+                <div role="columnheader">Last login</div>
+                <div role="columnheader">Sessions</div>
+                <div role="columnheader">Status</div>
+                <div role="columnheader" aria-label="Actions" />
+              </div>
+              {rows.map((user) => (
+                <div className="dc-key-table__row dc-key-table__row--users" role="row" key={user.id}>
+                  <div role="cell" title={user.id}>
+                    <code className="dc-key-table__mono">{shortId(user.id)}</code>
+                  </div>
+                  <div role="cell">
+                    <span className="dc-admin-last-login">{formatWhen(user.last_login_at)}</span>
+                  </div>
+                  <div role="cell">
+                    <div className="dc-device-status">
+                      <span className={`dc-status-chip dc-status-chip--${user.has_active_session ? "active" : "pending"}`}>
+                        {user.has_active_session ? "Online" : "Offline"}
+                      </span>
+                      <span className="dc-device-status__meta">{user.active_sessions_count ?? 0} active</span>
+                    </div>
+                  </div>
+                  <div role="cell">
+                    <span className={`dc-status-chip dc-status-chip--${user.is_active ? "active" : "pending"}`}>
+                      {user.is_active ? "Active" : "Banned"}
+                    </span>
+                  </div>
+                  <div role="cell" className="dc-key-table__actions">
+                    <button
+                      type="button"
+                      className="dc-btn dc-btn-ghost dc-btn-inline"
+                      onClick={() => setSelectedUser(user)}
+                    >
+                      View
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="dc-settings-section">
+            <div className="dc-admin-incidents__head">
+              <div>
+                <h2 className="dc-settings-h2">Incident log</h2>
+                <p className="dc-sub" style={{ marginBottom: 0 }}>
+                  Recorded security and admin events with severity, user, and structured details.
+                </p>
+              </div>
+              <div className="dc-admin-incidents__filters">
+                <label className="dc-field">
+                  <span>Type</span>
+                  <select className="dc-input" value={incidentTypeFilter} onChange={(e) => setIncidentTypeFilter(e.target.value)}>
+                    <option value="">All incidents</option>
+                    {uniqueIncidentTypes.map((type) => (
+                      <option key={type} value={type}>
+                        {prettyIncidentType(type)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="dc-field">
+                  <span>Level</span>
+                  <select className="dc-input" value={incidentLevelFilter} onChange={(e) => setIncidentLevelFilter(e.target.value)}>
+                    <option value="">All levels</option>
+                    <option value="info">info</option>
+                    <option value="warning">warning</option>
+                    <option value="critical">critical</option>
+                    <option value="admin">admin</option>
+                  </select>
+                </label>
+                <label className="dc-field">
+                  <span>Limit</span>
+                  <select className="dc-input" value={incidentLimit} onChange={(e) => setIncidentLimit(e.target.value)}>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                    <option value="250">250</option>
+                    <option value="500">500</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            {incidents.length === 0 ? (
+              <p className="dc-sub" style={{ marginTop: "0.75rem", marginBottom: 0 }}>
+                No incidents match the current filters.
+              </p>
+            ) : (
+              <div className="dc-admin-incidents__list">
+                {incidents.map((incident) => (
+                  <button
+                    key={incident.id}
+                    type="button"
+                    className="dc-admin-incidents__item"
+                    onClick={() => setSelectedIncident(incident)}
+                  >
+                    <div className="dc-admin-incidents__item-top">
+                      <strong>{prettyIncidentType(incident.incident_type)}</strong>
+                      <span className={`dc-status-chip dc-status-chip--${incident.notification_type === "warning" || incident.notification_type === "critical" ? "pending" : "active"}`}>
+                        {incident.notification_type}
+                      </span>
+                    </div>
+                    <div className="dc-admin-incidents__item-meta">
+                      <span>{incident.email}</span>
+                      <span>{formatWhen(incident.timestamp)}</span>
+                      <span>Weight: {incident.weight}</span>
+                    </div>
+                    <p className="dc-admin-incidents__item-message">{incident.message}</p>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        </>
       )}
 
       {selectedUser ? (
@@ -164,6 +495,20 @@ export function UsersPage() {
               <div>
                 <dt>Status</dt>
                 <dd>{selectedUser.is_active ? "Active" : "Banned"}</dd>
+              </div>
+              <div>
+                <dt>Sessions</dt>
+                <dd>
+                  <span className={`dc-status-chip dc-status-chip--${selectedUser.has_active_session ? "active" : "pending"}`}>
+                    {selectedUser.has_active_session ? "Online" : "Offline"}
+                  </span>
+                  {" "}
+                  ({selectedUser.active_sessions_count ?? 0} active)
+                </dd>
+              </div>
+              <div>
+                <dt>Last login</dt>
+                <dd>{formatWhen(selectedUser.last_login_at)}</dd>
               </div>
             </dl>
 
@@ -202,6 +547,34 @@ export function UsersPage() {
                 className="dc-btn dc-btn-ghost dc-btn-inline"
                 disabled={selectedActionBusy}
                 onClick={async () => {
+                  if (!token) return;
+                  if (!window.confirm(`Revoke all active sessions for ${selectedUser.email}?`)) return;
+                  setErr(null);
+                  setOkMsg(null);
+                  setActionBusyId(selectedUser.id);
+                  try {
+                    const res = await revokeAdminUserSessions(token, selectedUser.id);
+                    setOkMsg(
+                      res.revoked_sessions_count > 0
+                        ? `Revoked ${res.revoked_sessions_count} active session(s) for ${selectedUser.email}.`
+                        : `No active sessions to revoke for ${selectedUser.email}.`,
+                    );
+                    await refresh();
+                  } catch (e) {
+                    setErr(e);
+                  } finally {
+                    setActionBusyId(null);
+                  }
+                }}
+              >
+                {selectedActionBusy ? "Working..." : "Revoke sessions"}
+              </button>
+              <button
+                type="button"
+                className="dc-btn dc-btn-ghost dc-btn-inline"
+                disabled={selectedActionBusy}
+                onClick={async () => {
+                  if (!token) return;
                   const nextAction = selectedUser.is_active ? "ban" : "unban";
                   if (!window.confirm(`${nextAction === "ban" ? "Ban" : "Unban"} user ${selectedUser.email}?`)) return;
                   const parsedBanDuration = Number.parseInt(banDuration, 10);
@@ -244,6 +617,7 @@ export function UsersPage() {
                 className="dc-btn dc-btn-ghost dc-btn-inline"
                 disabled={selectedActionBusy}
                 onClick={async () => {
+                  if (!token) return;
                   const nextRole = selectedIsAdmin ? "user" : "admin";
                   if (!window.confirm(`Set role ${nextRole} for ${selectedUser.email}?`)) return;
                   setErr(null);
@@ -267,6 +641,84 @@ export function UsersPage() {
               >
                 {selectedActionBusy ? "Saving..." : (selectedIsAdmin ? "User" : "Admin")}
               </button>
+              <button
+                type="button"
+                className="dc-btn dc-btn-ghost dc-btn-inline"
+                disabled={selectedActionBusy}
+                onClick={async () => {
+                  if (!token) return;
+                  if (!window.confirm(`Delete user ${selectedUser.email}? This action cannot be undone.`)) return;
+                  setErr(null);
+                  setOkMsg(null);
+                  setActionBusyId(selectedUser.id);
+                  try {
+                    await deleteAdminUser(token, selectedUser.id);
+                    setOkMsg(`User ${selectedUser.email} deleted.`);
+                    setSelectedUser(null);
+                    await refresh();
+                  } catch (e) {
+                    setErr(e);
+                  } finally {
+                    setActionBusyId(null);
+                  }
+                }}
+              >
+                {selectedActionBusy ? "Deleting..." : "Delete user"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {selectedIncident ? (
+        <div
+          className="dc-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Incident ${selectedIncident.id}`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedIncident(null);
+          }}
+        >
+          <div className="dc-modal__panel">
+            <div className="dc-modal__head">
+              <div className="dc-modal__title">Incident details</div>
+              <button type="button" className="dc-btn dc-btn-ghost dc-btn-inline" onClick={() => setSelectedIncident(null)}>
+                Close
+              </button>
+            </div>
+
+            <dl className="dc-settings-dl">
+              <div>
+                <dt>Type</dt>
+                <dd>{prettyIncidentType(selectedIncident.incident_type)}</dd>
+              </div>
+              <div>
+                <dt>User</dt>
+                <dd>{selectedIncident.email}</dd>
+              </div>
+              <div>
+                <dt>When</dt>
+                <dd>{formatWhen(selectedIncident.timestamp)}</dd>
+              </div>
+              <div>
+                <dt>Level</dt>
+                <dd>{selectedIncident.notification_type}</dd>
+              </div>
+              <div>
+                <dt>Weight</dt>
+                <dd>{selectedIncident.weight}</dd>
+              </div>
+              <div>
+                <dt>Incident ID</dt>
+                <dd><code className="dc-key-table__mono">{selectedIncident.id}</code></dd>
+              </div>
+            </dl>
+
+            <div className="dc-settings-section">
+              <h3 className="dc-settings-h2">Message</h3>
+              <p className="dc-sub" style={{ marginBottom: "0.75rem" }}>{selectedIncident.message}</p>
+              <pre className="dc-modal__code">{serializeDetails(selectedIncident.details)}</pre>
             </div>
           </div>
         </div>

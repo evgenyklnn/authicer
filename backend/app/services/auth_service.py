@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime, timezone
 from uuid import UUID
 
 from sqlalchemy import select
@@ -7,13 +8,23 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError
 from app.core.security import create_access_token, hash_password, verify_password, get_id_from_token
+from app.core.user_access import ensure_user_not_banned
 from app.models.user import User
 from app.schemas.auth import LoginRequest, RegisterRequest
-from app.services.notify_service import IncidentType, NotificationType, notify, update_user_ip, get_ip_address
+from app.services.ip_service import get_ip_address, save_user_ip
+from app.services.notify_service import IncidentType, NotificationType, notify
+from app.services.admin_service import admin_ban_user
 
 logger = logging.getLogger(__name__)
 
 signin_attemps = {}
+
+
+def _mark_user_logged_in(db: Session, user: User) -> None:
+    user.last_login_at = datetime.now(timezone.utc)
+    db.add(user)
+    db.commit()
+    db.refresh(user)
 
 
 def _safe_notify(
@@ -36,7 +47,6 @@ def register_user(db: Session, data: RegisterRequest, ip: str) -> User:
     user = User(
         email=email_norm,
         password_hash=hash_password(data.password),
-        ip_address=ip
     )
     db.add(user)
     try:
@@ -49,31 +59,47 @@ def register_user(db: Session, data: RegisterRequest, ip: str) -> User:
             "User with this email already exists.",
             409,
         ) from None
-    
+
+    save_user_ip(db, user.id, ip)
     _safe_notify(db, "New user registered", NotificationType.ADMIN, user.id, IncidentType.ACCOUNT_REGISTER, {"email": user.email})
     return user
 
 # login user with email and password and return JWT or raise AppError 401 with the same text (anti user-enumeration)
 def login_user(db: Session, data: LoginRequest, ip: str) -> tuple[str, str]:
-    login_data = try_login_token(db, data.email, data.password, ip)
-    if login_data is None:
+    user, token_type = authenticate_user(db, data, ip)
+    token = create_access_token(user.id, user.email, user.role)
+    user_id = get_id_from_token(token=token)
+    if user_id is not None:
+        save_user_ip(db, user_id, ip)
+    return token, token_type
+
+
+def authenticate_user(db: Session, data: LoginRequest, ip: str) -> tuple[User, str]:
+    """Validate credentials and return (User, token_type)."""
+    user, token_type = try_login_user(db, str(data.email), data.password, ip)
+    if user is None:
         raise AppError(
             "INVALID_CREDENTIALS",
             "Invalid email or password.",
             401,
         )
-    access_token, token_type = login_data
-    user_id = get_id_from_token(token=access_token)
-    if user_id is not None:
-        update_user_ip(db, user_id, ip)
-    return access_token, token_type
+    return user, token_type
 
-# try to login user with email and password and return JWT or None if user not found or password is incorrect
-def try_login_token(db: Session, email: str, password: str, ip: str) -> tuple[str, str] | None:
+
+# try to login user with email and password and return User or None if user not found or password is incorrect
+def try_login_user(db: Session, email: str, password: str, ip: str) -> tuple[User | None, str]:
     email_norm = str(email).lower().strip()
     user = db.scalars(select(User).where(User.email == email_norm)).first()
     if user is None:    
-        return None
+        return None, "bearer"
+
+    should_reset_ban = ensure_user_not_banned(user.is_active, user.ban_until)
+    if should_reset_ban:
+        user.is_active = True
+        user.ban_until = None
+        db.add(user)
+        db.commit()
+        db.refresh(user)
     
     if (user.id not in signin_attemps):
         signin_attemps.setdefault(user.id, 0)
@@ -81,25 +107,24 @@ def try_login_token(db: Session, email: str, password: str, ip: str) -> tuple[st
     
     if (signin_attemps[user.id] > 5):
         _safe_notify(db, "More than 5 login attempts", NotificationType.WARNING, user.id, IncidentType.EXCESSIVE_LOGIN_ATTEMPTS, "You are blocked for 10 minutes")
-        # add block_user
+        admin_ban_user(db, user.id, "More than 5 login attempts", "More than 5 login attempts. You are blocked for 10 minutes", 10, True)
         
     if (signin_attemps[user.id] > 10):
         _safe_notify(db, "More than 5 login attempts", NotificationType.WARNING, user.id, IncidentType.EXCESSIVE_LOGIN_ATTEMPTS, "You are blocked for 30 minutes")
-        # add block_user
+        admin_ban_user(db, user.id, "More than 5 login attempts", "More than 5 login attempts. You are blocked for 30 minutes", 30, True)
         signin_attemps[user.id] = 0
 
     if not user.password_hash:
-        return None
-    if not user.is_active:
-        return None
+        return None, "bearer"
     if not verify_password(password, user.password_hash):
-        return None
+        return None, "bearer"
     ip_address = get_ip_address(db, user.id)
     if ip_address and ip_address != ip:
         _safe_notify(db, "Login from new IP address", NotificationType.WARNING, user.id, IncidentType.ACCOUNT_LOCKOUT, {"old_ip": ip_address, "new_ip": ip})
-        update_user_ip(db, user.id, ip)
+        save_user_ip(db, user.id, ip)
     if user.two_factor_enabled:
         token_type = "refresh"
     else:
         token_type = "bearer"
-    return create_access_token(user.id, user.email), token_type
+        _mark_user_logged_in(db, user)
+    return user, token_type

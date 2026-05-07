@@ -8,6 +8,7 @@ from base64 import b64encode, urlsafe_b64decode, urlsafe_b64encode
 from cryptography.hazmat.primitives.asymmetric import ed25519
 
 from app.core.config import settings
+from app.models.user import UserRole
 
 
 def _urlsafe_b64decode_nopad(value: str) -> bytes:
@@ -17,6 +18,16 @@ def _urlsafe_b64decode_nopad(value: str) -> bytes:
     normalized = value.strip()
     normalized += "=" * (-len(normalized) % 4)
     return urlsafe_b64decode(normalized)
+
+
+def _decode_jwt(token: str) -> dict | None:
+    try:
+        return jwt.decode(token, settings.jwt_secret_key, algorithms=["HS256"])
+    except jwt.ExpiredSignatureError:
+        return None
+    except jwt.InvalidTokenError:
+        return None
+
 
 # bcrypt: cost = BCRYPT_ROUNDS (see OWASP / settings)
 def hash_password(plain: str) -> str:
@@ -39,28 +50,50 @@ def verify_password(plain: str, password_hash: str) -> bool:
         return False
 
 # create access token for JWT
-def create_access_token(user_id: uuid.UUID, email: str) -> str:
+def create_access_token(
+    user_id: uuid.UUID,
+    email: str,
+    role: UserRole | str,
+    *,
+    session_id: uuid.UUID | None = None,
+) -> str:
     """Create HS256 JWT access token with subject and email claims."""
     now = datetime.now(timezone.utc)
     expire = now + timedelta(minutes=settings.jwt_expire_minutes)
     payload = {
         "sub": str(user_id),
+        "sid": str(session_id) if session_id is not None else None,
         "email": email,
+        "role": role.value if isinstance(role, UserRole) else str(role),
         "iat": int(now.timestamp()), 
         "exp": int(expire.timestamp()),
     }
+    if payload["sid"] is None:
+        payload.pop("sid", None)
     return jwt.encode(payload, settings.jwt_secret_key, algorithm="HS256")
 
 # get user_id from JWT token, return user_id or None if token is invalid or expired
 def get_id_from_token(token: str) -> uuid.UUID | None:
     """Decode JWT and return user id (sub) or None when token is invalid."""
-    try:
-        payload = jwt.decode(token, settings.jwt_secret_key, algorithms=["HS256"])
-        user_id = uuid.UUID(payload["sub"])
-        return user_id
-    except jwt.ExpiredSignatureError:
+    payload = _decode_jwt(token)
+    if not payload:
         return None
-    except jwt.InvalidTokenError:
+    try:
+        return uuid.UUID(payload["sub"])
+    except Exception:
+        return None
+
+
+def get_session_id_from_token(token: str) -> uuid.UUID | None:
+    payload = _decode_jwt(token)
+    if not payload:
+        return None
+    sid = payload.get("sid")
+    if not sid:
+        return None
+    try:
+        return uuid.UUID(str(sid))
+    except Exception:
         return None
 
 def generate_keys() -> tuple[bytes, str]:

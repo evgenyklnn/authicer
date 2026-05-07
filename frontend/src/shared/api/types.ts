@@ -134,10 +134,47 @@ export type AdminUserOut = {
   password_hash?: string | null;
   is_active: boolean;
   role?: string;
+  created_at?: string;
+  last_login_at?: string | null;
+  has_active_session?: boolean;
+  active_sessions_count?: number;
 };
 
 export type AdminUsersResponse = {
   users: AdminUserOut[];
+};
+
+export type AdminIpLocationOut = {
+  id: string;
+  user_id: string;
+  email: string;
+  role: string;
+  is_active: boolean;
+  last_login_at: string | null;
+  ip: string;
+  country: string | null;
+  latitude: number | null;
+  longitude: number | null;
+};
+
+export type AdminIpLocationsResponse = {
+  locations: AdminIpLocationOut[];
+};
+
+export type AdminIncidentOut = {
+  id: string;
+  user_id: string;
+  email: string;
+  incident_type: string;
+  weight: number;
+  timestamp: string;
+  notification_type: string;
+  message: string;
+  details: Record<string, unknown> | string | null;
+};
+
+export type AdminIncidentsResponse = {
+  incidents: AdminIncidentOut[];
 };
 
 export type AdminBanRequest = {
@@ -154,4 +191,15 @@ export type AdminBanResponse = {
 export type AdminRoleResponse = {
   status: string;
   message: string;
+};
+
+export type AdminDeleteResponse = {
+  status: string;
+  message: string;
+};
+
+export type AdminSessionsRevokeResponse = {
+  status: string;
+  message: string;
+  revoked_sessions_count: number;
 };

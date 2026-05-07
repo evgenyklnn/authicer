@@ -46,6 +46,11 @@ ENV PATH=/home/appuser/.local/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_INPUT=1
 
+# Create log and storage directories with correct permissions
+RUN mkdir -p /app/logs /app/storage && \
+    chown -R appuser:appgroup /app/logs /app/storage && \
+    chmod -R 755 /app/logs /app/storage
+
 USER appuser
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \

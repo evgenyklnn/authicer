@@ -23,7 +23,7 @@ export function OAuthPage() {
       <div className="dc-muted-box">
         Register the OAuth redirect URL with your provider and set{" "}
         <code>OAUTH_CALLBACK_URL</code> to your frontend callback, e.g.{" "}
-        <code>http://localhost:5173/oauth/callback</code>, so the browser returns here with{" "}
+        <code>http://localhost/oauth/callback</code>, so the browser returns here with{" "}
         <code>code</code> and <code>state</code>.
       </div>
       <p className="dc-sub" style={{ marginTop: "1.25rem", marginBottom: 0 }}>

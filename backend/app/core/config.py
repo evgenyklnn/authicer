@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     bcrypt_rounds: int = 12
 
     oauth_callback_url: str = ""
-    oauth_success_redirect_url: str = "http://localhost:5173/oauth/success"
+    oauth_success_redirect_url: str = "http://127.0.0.1/oauth/success"
     oauth_state_expire_minutes: int = 10
     oauth_google_client_id: str = ""
     oauth_google_client_secret: str = ""
@@ -35,5 +35,9 @@ class Settings(BaseSettings):
     smtp_port: int = 1025
     redis_url: str = "redis://localhost:6379/0"
     rate_limit_enabled: bool = True
+    seed_admin_email: str = ""
+    seed_admin_password: str = ""
+    ip_lookup_base_url: str = "https://ipwho.is/"
+    ip_lookup_timeout_seconds: float = 5.0
     
 settings = Settings()

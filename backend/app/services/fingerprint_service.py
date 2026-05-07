@@ -10,11 +10,19 @@ from app.core.exceptions import AppError
 from app.core.user_access import ensure_user_not_banned
 from datetime import timedelta, datetime, timezone
 from app.core.security import generate_challenge, create_access_token, verify_signature, get_id_from_token
+from app.services.ip_service import get_ip_address, save_user_ip
 from app.services.keys_service import update_key_last_used
-from app.services.notify_service import IncidentType, NotificationType, notify, get_ip_address, update_user_ip
+from app.services.notify_service import IncidentType, NotificationType, notify
 from app.models.device import Device
 
 MAX_TIME_ALIVE = timedelta(days=1)
+
+
+def _mark_user_logged_in(db: Session, user: User) -> None:
+    user.last_login_at = datetime.now(timezone.utc)
+    db.add(user)
+    db.commit()
+    db.refresh(user)
 
 def _get_authenticated_user(db: Session, authorization: str) -> User:
     if not authorization.startswith("Bearer "):
@@ -64,18 +72,26 @@ def _add_challenge_db(db: Session, challenge_bytes: bytes, device_id: UUID, ttl_
     except Exception:
         return False
 
-def fingerprint_check_device_status(db: Session, email: str, fingerprint: str, ip: str) -> tuple[str, str, str | None]:
+def fingerprint_check_device_status(
+    db: Session,
+    email: str,
+    fingerprint: str,
+    ip: str,
+    api_key_id: UUID | None = None,
+) -> tuple[str, str, str | None, str | None]:
     fingerprint_hash = hashlib.sha256(fingerprint.encode('utf-8')).digest()
     email_norm = str(email).lower().strip()
-    device = (
+    query = (
         db.query(Device)
         .join(User, Device.user_id == User.id)
         .filter(
             Device.fingerprint_hash == fingerprint_hash,
             User.email == email_norm,
         )
-        .first()
     )
+    if api_key_id is not None:
+        query = query.filter(Device.api_key_id == api_key_id)
+    device = query.first()
     if not device:
         raise AppError("DEVICE_NOT_FOUND", "Device not registered", 404)
 
@@ -112,15 +128,22 @@ def fingerprint_check_device_status(db: Session, email: str, fingerprint: str, i
         ip_address = get_ip_address(db, user.id)
         if ip_address and ip_address != ip:
             notify(db, "Login from new IP address", NotificationType.WARNING, user.id, IncidentType.ACCOUNT_LOCKOUT, {"old_ip": ip_address, "new_ip": ip})
-            update_user_ip(db=db, user_id=user.id, ip=ip)
-        token = create_access_token(user.id, user.email)
+        save_user_ip(db=db, user_id=user.id, ip=ip)
+        _mark_user_logged_in(db, user)
+        token = create_access_token(user.id, user.email, user.role)
         return ("200", str(device.id), token, None)
 
-def fingerprint_verify_sign(db: Session, device_id: str, sign: str, ip: str) -> tuple[str, str]:
+def fingerprint_verify_sign(
+    db: Session,
+    device_id: str,
+    sign: str,
+    ip: str,
+    api_key_id: UUID | None = None,
+) -> tuple[str, str]:
     device = db.query(Device).filter(
         Device.id == device_id,
     ).first()
-    if not device:
+    if not device or (api_key_id is not None and device.api_key_id != api_key_id):
         raise AppError(
             "DEVICE_NOT_FOUND",
             "API key not found",
@@ -193,9 +216,10 @@ def fingerprint_verify_sign(db: Session, device_id: str, sign: str, ip: str) -> 
     ip_address = get_ip_address(db, user.id)
     if ip_address and ip_address != ip:
         notify(db, "Login from new IP address", NotificationType.WARNING, user.id, IncidentType.ACCOUNT_LOCKOUT, {"old_ip": ip_address, "new_ip": ip})
-        update_user_ip(db=db, user_id=user.id, ip=ip)
+    save_user_ip(db=db, user_id=user.id, ip=ip)
+    _mark_user_logged_in(db, user)
     
-    token = create_access_token(user.id, user.email)
+    token = create_access_token(user.id, user.email, user.role)
     return "200", token
 
 def fingerprint_register_device(db: Session, user_id: str, app_id: str, fingerprint: str, key_id: str) -> tuple[str, str, str]:

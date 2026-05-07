@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getAccessToken } from "@/shared/session";
-import { readJwtEmail } from "@/shared/jwt";
+import { readJwtEmail, readJwtRole } from "@/shared/jwt";
 
 export function HomePage() {
   const token = getAccessToken();
   const email = token ? readJwtEmail(token) : null;
+  const isAdmin = token ? readJwtRole(token) === "admin" : false;
   const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(null);
   const [geoErr, setGeoErr] = useState<string | null>(null);
   const [geoLoading, setGeoLoading] = useState(false);
@@ -94,6 +95,14 @@ export function HomePage() {
         )}
       </p>
 
+      {isAdmin ? (
+        <div className="dc-hero-actions" style={{ marginBottom: "1rem" }}>
+          <Link to="/flvby" className="dc-btn dc-btn-primary" style={{ textAlign: "center" }}>
+            Open admin IP map
+          </Link>
+        </div>
+      ) : null}
+
       <div className="dc-location-map-wrap" aria-live="polite">
         {geoLoading ? <p className="dc-sub">Detecting your location...</p> : null}
         {!geoLoading && geoErr ? <p className="dc-alert">{geoErr}</p> : null}
@@ -116,6 +125,8 @@ export function HomePage() {
       ) : null}
       <p className="dc-hero-links">
         <Link to="/app/settings/profile">Profile settings</Link>
+        {" · "}
+        <Link to="/app/api-keys">Get API key</Link>
         {" · "}
         <Link to="/totp-setup">2FA security</Link>
       </p>

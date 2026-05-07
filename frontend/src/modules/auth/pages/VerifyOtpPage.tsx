@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { totpVerify } from "@/shared/api/auth";
+import { resolvePostLoginPath } from "@/shared/auth-routing";
 import { ApiErrorDisplay } from "@/shared/components/ApiErrorDisplay";
 import { getTotpPending, setAccessToken, setTotpPending } from "@/shared/session";
 
@@ -24,7 +25,7 @@ export function VerifyOtpPage() {
       const res = await totpVerify(refresh, code.replace(/\s/g, ""));
       setAccessToken(res.access_token);
       setTotpPending(null);
-      nav("/", { replace: true });
+      nav(await resolvePostLoginPath(res.access_token), { replace: true });
     } catch (e) {
       setErr(e);
     } finally {

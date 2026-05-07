@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import FingerprintJS from "@fingerprintjs/fingerprintjs";
 import * as ed from "@noble/ed25519";
 import { login } from "@/shared/api/auth";
+import { resolvePostLoginPath } from "@/shared/auth-routing";
 import { deviceChallenge, deviceVerify } from "@/shared/api/fingerprint";
 import { ApiErrorDisplay } from "@/shared/components/ApiErrorDisplay";
 import { setAccessToken, setTotpPending } from "@/shared/session";
@@ -13,6 +14,10 @@ type PendingDeviceChallenge = {
   deviceId: string;
   challenge: string;
 };
+
+function startOAuth(provider: "google" | "github") {
+  window.location.href = `/api/v1/auth/oauth/${provider}/authorize`;
+}
 
 function base64ToBytes(b64: string): Uint8Array {
   const bin = atob(b64);
@@ -55,7 +60,7 @@ export function LoginPage() {
       } else {
         setAccessToken(res.access_token);
         setTotpPending(null);
-        nav("/");
+        nav(await resolvePostLoginPath(res.access_token));
       }
     } catch (e) {
       setErr(e);
@@ -83,7 +88,7 @@ export function LoginPage() {
         if (!res.token) throw new Error("Server returned status=200 without token.");
         setAccessToken(res.token);
         setTotpPending(null);
-        nav("/");
+        nav(await resolvePostLoginPath(res.token));
         return;
       }
 
@@ -127,7 +132,7 @@ export function LoginPage() {
 
       setAccessToken(ver.token);
       setTotpPending(null);
-      nav("/");
+      nav(await resolvePostLoginPath(ver.token));
     } catch (e) {
       setErr(e);
     } finally {
@@ -173,9 +178,32 @@ export function LoginPage() {
       <div className="dc-divider">or</div>
 
       <div className="dc-row" style={{ marginTop: 0 }}>
-        <Link to="/oauth" className="dc-btn dc-btn-ghost" style={{ flex: 1, textAlign: "center" }}>
-          OAuth
-        </Link>
+        <div className="dc-oauth-squares" aria-label="OAuth providers">
+          <button
+            type="button"
+            className="dc-oauth-square dc-oauth-square--google"
+            onClick={() => startOAuth("google")}
+            title="Continue with Google"
+            aria-label="Continue with Google"
+          >
+            <span className="dc-oauth-square__icon" aria-hidden>
+              G
+            </span>
+            <span className="dc-oauth-square__label">Google</span>
+          </button>
+          <button
+            type="button"
+            className="dc-oauth-square dc-oauth-square--github"
+            onClick={() => startOAuth("github")}
+            title="Continue with GitHub"
+            aria-label="Continue with GitHub"
+          >
+            <span className="dc-oauth-square__icon" aria-hidden>
+              GH
+            </span>
+            <span className="dc-oauth-square__label">GitHub</span>
+          </button>
+        </div>
         <button
           type="button"
           className="dc-btn dc-btn-ghost"

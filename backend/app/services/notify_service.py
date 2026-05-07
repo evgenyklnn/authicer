@@ -1,8 +1,9 @@
 from uuid import UUID
 import logging
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.core.exceptions import AppError
-from app.models.incident import IncidentRecord
+from app.models.incident import IncidentRecord, TypeOfNotification
 from app.models.user import User
 from enum import Enum
 from app.core.notify import send_email
@@ -52,21 +53,6 @@ class NotificationType(str, Enum):
     CRITICAL = "critical"
     ADMIN = "admin"
 
-def get_ip_address(db: Session, user_id: UUID) -> str | None:
-    user = db.get(User, user_id)
-    if user is None:
-        return None
-    return user.ip_address
-
-def update_user_ip(db: Session, user_id: UUID | None, ip: str) -> None:
-    if user_id is None:
-        return
-    user = db.get(User, user_id)
-    if user:
-        user.ip_address = ip
-        db.add(user)
-        db.commit()
-
 def admin_emails(db:Session) -> list[str]:
     # Placeholder implementation - replace with actual admin email retrieval logic
     # return ["max.za4@yandex.ru", "kalinin.zhe@yandex.ru", "gumunus@yandex.ru"]
@@ -88,7 +74,7 @@ def _add_incident_db(db: Session, message: str, notify_type: NotificationType, u
         db.commit()
         return str(incident.id)
     except Exception as e:
-        print(e)
+        logger.exception("incident_create_failed")
         return None
 
 def notify(db: Session, message: str, notify_type: NotificationType, user_id: UUID, incident_type: IncidentType, details: dict) -> tuple[str, str]:
@@ -120,4 +106,22 @@ def notify(db: Session, message: str, notify_type: NotificationType, user_id: UU
             if not send_email(to_email=email, subject=f"Admin Notification: {notify_type.value}", body=email_body):
                 logger.warning("admin_email_send_failed to=%s type=%s", email, notify_type.value)
     return "200", risk_id
+
+
+def get_incidents(
+    db: Session,
+    *,
+    user_id: UUID | None = None,
+    incident_type: str | None = None,
+    notification_type: str | None = None,
+    limit: int = 100,
+) -> list[IncidentRecord]:
+    stmt = select(IncidentRecord).order_by(IncidentRecord.timestamp.desc()).limit(limit)
+    if user_id is not None:
+        stmt = stmt.where(IncidentRecord.user_id == user_id)
+    if incident_type:
+        stmt = stmt.where(IncidentRecord.incident_type == incident_type)
+    if notification_type:
+        stmt = stmt.where(IncidentRecord.notification_type == TypeOfNotification(notification_type))
+    return list(db.scalars(stmt).all())
 

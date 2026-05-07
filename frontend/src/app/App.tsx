@@ -1,6 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppLayout } from "@/layouts/AppLayout";
-import { HomePage } from "@/modules/home/pages/HomePage";
 import { LoginPage } from "@/modules/auth/pages/LoginPage";
 import { LogoutPage } from "@/modules/auth/pages/LogoutPage";
 import { OAuthCallbackPage } from "@/modules/auth/pages/OAuthCallbackPage";
@@ -11,18 +10,20 @@ import { RegisterPage } from "@/modules/auth/pages/RegisterPage";
 import { VerifyOtpPage } from "@/modules/auth/pages/VerifyOtpPage";
 import { BannedPage } from "@/modules/auth/pages/BannedPage";
 import { TotpSetupPage } from "@/modules/account/pages/TotpSetupPage";
-import { RequireAuth } from "@/shared/components/RequireAuth";
+import { HomePage } from "@/modules/home/pages/HomePage";
 import { SettingsMenuPage } from "@/modules/user/pages/SettingsMenuPage";
 import { SettingsPage } from "@/modules/user/pages/SettingsPage";
 import { ApiKeysPage } from "@/modules/user/pages/ApiKeysPage";
 import { DevicesPage } from "@/modules/user/pages/DevicesPage";
 import { UsersPage } from "@/modules/user/pages/UsersPage";
+import { RequireAdmin } from "@/shared/components/RequireAdmin";
+import { RouteSessionGuard } from "@/shared/components/RouteSessionGuard";
 
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route element={<AppLayout />}>
+        <Route element={<RouteSessionGuard><AppLayout /></RouteSessionGuard>}>
           <Route path="/" element={<HomePage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -33,46 +34,20 @@ export default function App() {
           <Route path="/recover-totp" element={<RecoverTotpPage />} />
           <Route path="/banned" element={<BannedPage />} />
           <Route path="/totp-setup" element={<TotpSetupPage />} />
+          <Route path="/app/settings" element={<SettingsMenuPage />} />
+          <Route path="/app/settings/profile" element={<SettingsPage />} />
+          <Route path="/api-keys" element={<Navigate to="/app/api-keys" replace />} />
+          <Route path="/app/api-keys" element={<ApiKeysPage />} />
+          <Route path="/devices" element={<DevicesPage />} />
           <Route
-            path="/app/settings"
-            element={
-              <RequireAuth>
-                <SettingsMenuPage />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="/app/settings/profile"
-            element={
-              <RequireAuth>
-                <SettingsPage />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="/api-keys"
-            element={
-              <RequireAuth>
-                <ApiKeysPage />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="/devices"
-            element={
-              <RequireAuth>
-                <DevicesPage />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="/admin/users"
-            element={
-              <RequireAuth>
+            path="/flvby"
+            element={(
+              <RequireAdmin>
                 <UsersPage />
-              </RequireAuth>
-            }
+              </RequireAdmin>
+            )}
           />
+          <Route path="/admin/users" element={<Navigate to="/flvby" replace />} />
           <Route path="/logout" element={<LogoutPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

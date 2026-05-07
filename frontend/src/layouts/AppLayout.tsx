@@ -4,11 +4,13 @@ import { SiteBackdropVideo } from "@/layouts/SiteBackdropVideo";
 import { getMe } from "@/shared/api/me";
 import { getAccessToken } from "@/shared/session";
 import { readJwtEmail } from "@/shared/jwt";
+import type { MeResponse } from "@/shared/api/types";
 
 export function AppLayout() {
   const { pathname } = useLocation();
   const token = getAccessToken();
   const [isAdmin, setIsAdmin] = useState(false);
+  const [me, setMe] = useState<MeResponse | null>(null);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dc-root--app", Boolean(token));
@@ -18,23 +20,45 @@ export function AppLayout() {
   useEffect(() => {
     if (!token) {
       setIsAdmin(false);
+      setMe(null);
       return;
     }
     let cancelled = false;
-    (async () => {
+    const refreshMe = async () => {
       try {
-        const me = await getMe(token);
-        if (!cancelled) setIsAdmin(me.role === "admin");
+        const nextMe = await getMe(token);
+        if (!cancelled) {
+          setMe(nextMe);
+          setIsAdmin(nextMe.role === "admin");
+        }
       } catch {
-        if (!cancelled) setIsAdmin(false);
+        if (!cancelled) {
+          setMe(null);
+          setIsAdmin(false);
+        }
       }
-    })();
+    };
+
+    void refreshMe();
+
+    const onWindowFocus = () => {
+      void refreshMe();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void refreshMe();
+      }
+    };
+    window.addEventListener("focus", onWindowFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       cancelled = true;
+      window.removeEventListener("focus", onWindowFocus);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [token]);
 
-  const email = token ? readJwtEmail(token) : null;
+  const email = me?.email ?? (token ? readJwtEmail(token) : null);
   const isHome = pathname === "/";
   const isAppWide = pathname.startsWith("/app");
 
@@ -52,7 +76,7 @@ export function AppLayout() {
               <>
                 <span className="dc-topnav-user">{email ?? "Signed in"}</span>
                 <Link to="/app/settings">Settings</Link>
-                {isAdmin ? <Link to="/admin/users">Users</Link> : null}
+                {isAdmin ? <Link to="/flvby">Users</Link> : null}
                 <Link to="/logout">Log out</Link>
               </>
             ) : (

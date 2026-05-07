@@ -8,7 +8,9 @@ from app.core.http.errors import error_json
 from app.core.http.rate_limit import close_rate_limit_client
 from app.core.http.request_id import new_request_id
 from app.core.exceptions import AppError
+from app.db.session import SessionLocal
 from app.middleware.request_context import RequestContextMiddleware
+from app.services.seed_service import seed_admin
 
 # API version prefix; routes with errors go through handlers below
 API_PREFIX = "/api/v1"
@@ -16,6 +18,16 @@ API_PREFIX = "/api/v1"
 app = FastAPI(title="Authicer API", version="0.2.0")
 app.include_router(api_v1_router, prefix=API_PREFIX)
 app.add_middleware(RequestContextMiddleware)
+
+
+@app.on_event("startup")
+def run_startup_seed() -> None:
+    """Seed bootstrap data like the first admin account."""
+    db = SessionLocal()
+    try:
+        seed_admin(db)
+    finally:
+        db.close()
 
 
 @app.on_event("shutdown")

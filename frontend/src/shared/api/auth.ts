@@ -44,6 +44,13 @@ export function totpRecover(refreshToken: string, recoveryCode: string) {
   });
 }
 
+export function logout() {
+  return fetchJson<void>(`${AUTH}/logout`, {
+    method: "POST",
+    skipJson: true,
+  });
+}
+
 /** Exchange OAuth code (browser must hit same path the provider redirected to). */
 export function oauthCallback(search: string) {
   const q = search.startsWith("?") ? search : `?${search}`;

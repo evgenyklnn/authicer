@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.v1.router import api_v1_router
@@ -15,9 +16,57 @@ from app.services.seed_service import seed_admin
 # API version prefix; routes with errors go through handlers below
 API_PREFIX = "/api/v1"
 
-app = FastAPI(title="Authicer API", version="0.2.0")
+OPENAPI_TAGS = [
+    {"name": "auth", "description": "Registration, login, refresh, logout"},
+    {"name": "oauth", "description": "OAuth providers and callbacks"},
+    {"name": "totp", "description": "Two-factor authentication with TOTP"},
+    {"name": "fingerprint", "description": "Device fingerprint registration and verification"},
+    {"name": "public-fingerprint", "description": "Public-facing fingerprint API for app integrations"},
+    {"name": "me", "description": "Current user profile and account settings"},
+    {"name": "keys", "description": "User API keys for signature-based auth"},
+    {"name": "admin", "description": "Administrative user management endpoints"},
+]
+
+app = FastAPI(
+    title="Authicer API",
+    version="0.2.0",
+    description=(
+        "Authicer external HTTP API.\n\n"
+        "Authentication methods:\n"
+        "- Bearer access token (`Authorization: Bearer <token>`)\n"
+        "- Cookie session (`authicer_access`, `authicer_refresh`) for browser flows\n"
+        "- Tenant headers for public integrations (`X-Tenant-Id` / `X-Tenant-Slug`, `X-Api-Key`)\n\n"
+        "Error format is unified as `{ error: { code, message, requestId } }`."
+    ),
+    docs_url=None,
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
+    openapi_tags=OPENAPI_TAGS,
+    swagger_ui_parameters={
+        "persistAuthorization": True,
+        "displayRequestDuration": True,
+        "docExpansion": "list",
+    },
+)
 app.include_router(api_v1_router, prefix=API_PREFIX)
 app.add_middleware(RequestContextMiddleware)
+
+
+@app.get("/docs", include_in_schema=False)
+def custom_swagger_ui() -> HTMLResponse:
+    """Serve Swagger UI using unpkg CDN (fallback when jsdelivr is blocked)."""
+    return get_swagger_ui_html(
+        openapi_url=app.openapi_url,
+        title=f"{app.title} - Swagger UI",
+        swagger_js_url="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js",
+        swagger_css_url="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css",
+        swagger_favicon_url="https://fastapi.tiangolo.com/img/favicon.png",
+        swagger_ui_parameters={
+            "persistAuthorization": True,
+            "displayRequestDuration": True,
+            "docExpansion": "list",
+        },
+    )
 
 
 @app.on_event("startup")

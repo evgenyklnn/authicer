@@ -29,6 +29,9 @@ services:
       - authicer_net
     ports:
       - "8000:8000" # Expose backend on port 8000 for OAUTH local testing (should not be used in production)
+    volumes:
+      - backend_storage:/app/storage
+      - backend_logs:/app/logs
     depends_on:
       postgres:
         condition: service_healthy
@@ -89,4 +92,6 @@ networks:
 
 volumes:
   authicer_pgdata:
+  backend_storage:
+  backend_logs:
   

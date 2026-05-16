@@ -79,6 +79,7 @@ release:archive:
   script:
     - scp -P $SSH_PORT docker-compose.yml docker-compose.prod.yml $DEPLOY_USER@$DEPLOY_HOST:/opt/authicer/
     - scp -P $SSH_PORT nginx/default.prod.conf $DEPLOY_USER@$DEPLOY_HOST:/opt/authicer/nginx/default.prod.conf
+    - scp -P $SSH_PORT db/init.sql $DEPLOY_USER@$DEPLOY_HOST:/opt/authicer/db/init.sql
     - ssh $DEPLOY_USER@$DEPLOY_HOST -p $SSH_PORT "
         cd $DEPLOY_PATH &&
         echo $CI_DEPLOY_PASSWORD | docker login -u $CI_DEPLOY_USER --password-stdin $CI_REGISTRY &&
@@ -98,4 +99,3 @@ deploy:production:
 deploy:rollback:
   extends: .deploy_template
   when: manual
-  

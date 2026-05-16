@@ -21,10 +21,6 @@ services:
   backend:
     container_name: authicer-backend
     image: registry.gitlab.com/zakalu/authicer/backend:${IMAGE_TAG:-latest}
-    build: 
-      context: backend
-      cache_from:
-        - registry.gitlab.com/zakalu/authicer/backend:${IMAGE_TAG:-latest}
     networks:
       - authicer_net
     volumes:
@@ -46,10 +42,6 @@ services:
   frontend:
     container_name: authicer-frontend
     image: registry.gitlab.com/zakalu/authicer/frontend:${IMAGE_TAG:-latest}
-    build: 
-      context: frontend
-      cache_from:
-        - registry.gitlab.com/zakalu/authicer/frontend:${IMAGE_TAG:-latest}
     networks:
       - authicer_net
     depends_on:
@@ -59,7 +51,7 @@ services:
     cap_drop:
       - ALL
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      test: ["CMD", "wget", "-qO-", "--header=Host: authicer.waslab.top", "http://127.0.0.1:8080/health"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -87,4 +79,3 @@ volumes:
   authicer_pgdata:
   backend_storage:
   backend_logs:
-  

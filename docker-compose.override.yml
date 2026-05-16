@@ -1,5 +1,15 @@
 services:
+  backend:
+    build: 
+      context: backend
+      cache_from:
+        - registry.gitlab.com/zakalu/authicer/backend:${IMAGE_TAG:-latest}
+        
   frontend:
+    build: 
+      context: frontend
+      cache_from:
+        - registry.gitlab.com/zakalu/authicer/frontend:${IMAGE_TAG:-latest}
     ports:
       - "80:8080"
     volumes:

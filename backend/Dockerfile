@@ -1,5 +1,5 @@
 # Build stage
-FROM python:3.14-alpine AS builder
+FROM python:3.14-slim-trixie AS builder
 
 WORKDIR /build
 

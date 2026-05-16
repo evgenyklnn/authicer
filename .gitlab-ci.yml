@@ -76,6 +76,15 @@ release:archive:
     - echo "$SSH_HOST_KEY" >> ~/.ssh/known_hosts
     - echo "$SSH_PRIVATE_KEY_BASE64" | base64 -d > ~/.ssh/id_ed25519
     - chmod 600 ~/.ssh/id_ed25519
+  script:
+    - scp -P $SSH_PORT docker-compose.yml docker-compose.prod.yml $DEPLOY_USER@$DEPLOY_HOST:/opt/authicer/
+    - scp -P $SSH_PORT nginx/default.prod.conf $DEPLOY_USER@$DEPLOY_HOST:/opt/authicer/nginx/default.prod.conf
+    - ssh $DEPLOY_USER@$DEPLOY_HOST -p $SSH_PORT "
+        cd $DEPLOY_PATH &&
+        echo $CI_DEPLOY_PASSWORD | docker login -u $CI_DEPLOY_USER --password-stdin $CI_REGISTRY &&
+        IMAGE_TAG=$IMAGE_TAG docker compose pull &&
+        IMAGE_TAG=$IMAGE_TAG docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --force-recreate
+      "
   environment:
     name: production
     url: https://$DEPLOY_HOST
@@ -85,25 +94,8 @@ deploy:production:
   only:
     - main
     - tags
-  script:
-    - scp -P $SSH_PORT docker-compose.yml docker-compose.prod.yml $DEPLOY_USER@$DEPLOY_HOST:/opt/authicer/
-    - scp -P $SSH_PORT nginx/default.prod.conf $DEPLOY_USER@$DEPLOY_HOST:/opt/authicer/nginx/default.prod.conf
-    - ssh $DEPLOY_USER@$DEPLOY_HOST -p $SSH_PORT "
-        cd $DEPLOY_PATH &&
-        docker login -u $CI_DEPLOY_USER -p $CI_DEPLOY_PASSWORD --password-stdin $CI_REGISTRY &&
-        IMAGE_TAG=$IMAGE_TAG docker compose pull &&
-        IMAGE_TAG=$IMAGE_TAG docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-      "
 
 deploy:rollback:
   extends: .deploy_template
   when: manual
-  script:
-    - scp -P $SSH_PORT docker-compose.yml docker-compose.prod.yml $DEPLOY_USER@$DEPLOY_HOST:/opt/authicer/
-    - scp -P $SSH_PORT nginx/default.prod.conf $DEPLOY_USER@$DEPLOY_HOST:/opt/authicer/nginx/default.prod.conf
-    - ssh $DEPLOY_USER@$DEPLOY_HOST -p $SSH_PORT "
-        cd $DEPLOY_PATH &&
-        docker login -u $CI_DEPLOY_USER -p $CI_DEPLOY_PASSWORD --password-stdin $CI_REGISTRY &&
-        IMAGE_TAG=$IMAGE_TAG docker compose pull &&
-        IMAGE_TAG=$IMAGE_TAG docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-      "
+  

@@ -20,15 +20,9 @@ services:
 
   backend:
     container_name: authicer-backend
-    image: registry.gitlab.com/zakalu/authicer/backend:latest
-    build: 
-      context: backend
-      cache_from:
-        - registry.gitlab.com/zakalu/authicer/backend:latest
+    image: registry.gitlab.com/zakalu/authicer/backend:${IMAGE_TAG:-latest}
     networks:
       - authicer_net
-    ports:
-      - "8000:8000" # Expose backend on port 8000 for OAUTH local testing (should not be used in production)
     volumes:
       - backend_storage:/app/storage
       - backend_logs:/app/logs
@@ -47,18 +41,9 @@ services:
 
   frontend:
     container_name: authicer-frontend
-    image: registry.gitlab.com/zakalu/authicer/frontend:latest
-    build: 
-      context: frontend
-      cache_from:
-        - registry.gitlab.com/zakalu/authicer/frontend:latest
+    image: registry.gitlab.com/zakalu/authicer/frontend:${IMAGE_TAG:-latest}
     networks:
       - authicer_net
-    ports:
-      - "80:8080"
-      # - "443:8443" --- TLS is not set up yet
-    volumes:
-      - ./nginx/conf.d:/etc/nginx/conf.d:ro
     depends_on:
       backend:
         condition: service_healthy
@@ -66,7 +51,7 @@ services:
     cap_drop:
       - ALL
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      test: ["CMD", "wget", "-qO-", "--header=Host: authicer.waslab.top", "http://127.0.0.1:8080/health"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -94,4 +79,3 @@ volumes:
   authicer_pgdata:
   backend_storage:
   backend_logs:
-  

@@ -28,13 +28,16 @@
    docker compose up -d --build
    ```
 
-5. Проверка:
+5. Проверка (продакшен-стенд):
 
    | Проверка | URL / команда |
    |----------|----------------|
-   | Frontend health | `http://localhost/health` → `healthy` |
-   | API health | `http://localhost/api/v1/health` → `{"status":"ok"}` |
+   | Сайт | [https://authicer.waslab.top/](https://authicer.waslab.top/) |
+   | Frontend health | `https://authicer.waslab.top/health` → `healthy` |
+   | API health | `https://authicer.waslab.top/api/v1/health` → `{"status":"ok"}` |
    | OpenAPI | `docs/api/swagger.yaml` (см. `docs/api/README.md`) |
+
+   На той же машине, где крутится Docker без внешнего DNS: `http://localhost/health`, `http://localhost/api/v1/health`.
 
 6. Схема БД создаётся автоматически из `db/init.sql` при **первом** запуске пустого тома `authicer_pgdata`.
 
@@ -97,8 +100,8 @@ Vite dev-server проксирует API согласно `vite.config.ts`.
 | `JWT_SECRET_KEY` | Секрет подписи JWT | длинная случайная строка |
 | `JWT_EXPIRE_MINUTES` | Время жизни access JWT | `60` |
 | `BCRYPT_ROUNDS` | Cost bcrypt | `12` |
-| `OAUTH_CALLBACK_URL` | Redirect URI OAuth | `http://127.0.0.1/api/v1/auth/oauth/callback` |
-| `OAUTH_SUCCESS_REDIRECT_URL` | Куда редиректить после OAuth | `http://127.0.0.1/oauth/success` |
+| `OAUTH_CALLBACK_URL` | Redirect URI OAuth | `https://authicer.waslab.top/api/v1/auth/oauth/callback` |
+| `OAUTH_SUCCESS_REDIRECT_URL` | Куда редиректить после OAuth | `https://authicer.waslab.top/oauth/success` |
 | `OAUTH_GITHUB_CLIENT_ID` / `SECRET` | GitHub OAuth | пусто = провайдер выключен |
 | `OAUTH_GOOGLE_CLIENT_ID` / `SECRET` | Google OAuth | пусто = провайдер выключен |
 | `AVATAR_DIR` | Каталог аватаров | `backend/storage/avatars` |

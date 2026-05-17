@@ -52,7 +52,7 @@ flowchart TB
         redis[("Redis 7")]
     end
 
-    user -->|":80 HTTPS"| spa
+    user -->|HTTPS| spa
     spa --> nginx
     nginx -->|proxy| api
     api --> pg

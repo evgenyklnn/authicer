@@ -3958,10 +3958,10 @@ components:
       name: X-Api-Key-Id
       description: UUID ключа (опционально, ускоряет поиск)
 servers:
-- url: http://localhost/api/v1
-  description: Docker Compose (nginx → backend)
+- url: https://authicer.waslab.top/api/v1
+  description: Production (waslab)
 - url: http://127.0.0.1:8000/api/v1
   description: Local uvicorn
 x-service-root:
-  url: http://localhost/
+  url: https://authicer.waslab.top/
   health: /api/v1/health

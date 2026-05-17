@@ -22,17 +22,14 @@ flowchart TB
     user(["Пользователь"])
     admin(["Администратор"])
     client(["Клиентское приложение"])
-
-    authicer["Authicer<br/>аутентификация и сессии"]
-
-    oauth["OAuth<br/>GitHub"]
-    smtp["SMTP"] 
+    authicer["Authicer"]
+    oauth["OAuth GitHub"]
+    smtp["SMTP"]
     iplookup["ipwho.is"]
 
     user -->|HTTPS| authicer
     admin -->|HTTPS| authicer
-    client -->|HTTPS API| authicer
-
+    client -->|HTTPS| authicer
     authicer -->|OAuth2| oauth
     authicer -->|SMTP| smtp
     authicer -->|HTTP| iplookup
@@ -40,21 +37,20 @@ flowchart TB
 
 ### Уровень контейнеров
 
+Блоки ниже — контейнеры Docker Compose (без `subgraph`, чтобы в GitLab не было серого фона).
+
 ```mermaid
 flowchart TB
     user(["Пользователь"])
-
-    subgraph authicer["Authicer (Docker Compose)"]
-        spa["Web UI<br/>React / Vite"]
-        nginx["Nginx<br/>статика, proxy /api"]
-        api["Backend API<br/>FastAPI /api/v1"]
-        pg[("PostgreSQL 16")]
-        redis[("Redis 7")]
-    end
+    spa["Web UI React"]
+    nginx["Nginx"]
+    api["Backend FastAPI"]
+    pg[("PostgreSQL")]
+    redis[("Redis")]
 
     user -->|HTTPS| spa
     spa --> nginx
-    nginx -->|proxy| api
+    nginx -->|proxy api| api
     api --> pg
     api --> redis
 ```
@@ -63,71 +59,17 @@ flowchart TB
 
 ```mermaid
 erDiagram
-    users ||--o{ user_sessions : "1:N"
-    users ||--o| user_ip_addresses : "1:0..1"
-    users ||--o{ api_keys : "1:N"
-    users ||--o{ devices : "1:N"
-    users ||--o{ incidents : "1:N"
-
-    api_keys ||--o{ devices : "1:N"
-    devices ||--o{ challenges : "1:N"
-    devices ||--o{ user_sessions : "0..1:N"
-
-    users {
-        uuid id PK
-        string email UK
-        string password_hash
-        enum role
-        boolean two_factor_enabled
-        timestamptz ban_until
-    }
-    user_ip_addresses {
-        uuid id PK
-        uuid user_id FK_UK
-        string ip
-        string country
-        float latitude
-        float longitude
-    }
-    api_keys {
-        uuid id PK
-        uuid user_id FK
-        bytes public_key
-        string name
-        timestamptz revoked_at
-    }
-    devices {
-        uuid id PK
-        uuid user_id FK
-        uuid api_key_id FK
-        bytes fingerprint_hash
-        enum status
-        timestamptz last_used
-    }
-    challenges {
-        uuid id PK
-        uuid device_id FK
-        bytes challenge
-        timestamptz expires_at
-        boolean used
-    }
-    user_sessions {
-        uuid id PK
-        uuid user_id FK
-        uuid device_id FK_nullable
-        bytes refresh_token_hash
-        timestamptz expires_at
-        timestamptz revoked_at
-    }
-    incidents {
-        uuid id PK
-        uuid user_id FK
-        string incident_type
-        int weight
-        enum notification_type
-        jsonb details
-    }
+    users ||--o{ user_sessions : has
+    users ||--o| user_ip_addresses : has
+    users ||--o{ api_keys : owns
+    users ||--o{ devices : owns
+    users ||--o{ incidents : has
+    api_keys ||--o{ devices : binds
+    devices ||--o{ challenges : has
+    devices ||--o{ user_sessions : optional
 ```
+
+Поля таблиц — в `db/init.sql`.
 
 ## Потоки данных
 
@@ -137,7 +79,7 @@ erDiagram
 
 ```mermaid
 flowchart TD
-    C[Клиент] --> R[POST /auth/register]
+    C[Клиент] --> R["POST auth register"]
     R --> S[register_user]
     S --> U[(users)]
     S --> IP[save_user_ip]
@@ -150,11 +92,11 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    L[POST /auth/login] --> A[auth_service]
+    L["POST auth login"] --> A[auth_service]
     A --> U[(users)]
     A -->|2FA выкл| S[session + cookies]
     A -->|2FA вкл| T[JWT в ответе]
-    T --> V[POST /auth/totp-verify]
+    T --> V["POST auth totp-verify"]
     V --> S
     S --> US[(user_sessions)]
 ```
@@ -163,10 +105,10 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    B[браузер] -->|authorize| P[Google / GitHub]
-    P --> CB[/auth/oauth/callback]
+    B[браузер] -->|authorize| P[OAuth провайдер]
+    P --> CB[oauth callback]
     CB --> U[(users)]
-    CB --> S[session + cookies]
+    CB --> S[session и cookies]
     S --> B
 ```
 
@@ -174,9 +116,9 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    REF[POST /auth/refresh] --> US[(user_sessions)]
+    REF["POST auth refresh"] --> US[(user_sessions)]
     REF --> C[cookie access]
-    OUT[POST /auth/logout] --> US
+    OUT["POST auth logout"] --> US
     OUT --> X[очистка cookies]
 ```
 
@@ -200,17 +142,17 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    K[POST /me/api-keys] --> AK[(api_keys)]
+    K["POST me api-keys"] --> AK[(api_keys)]
     K --> CL[secret_key клиенту]
-    CL --> FP[fingerprint /public]
+    CL --> FP[public fingerprint API]
 ```
 
 ### Бан администратором
 
 ```mermaid
 flowchart LR
-    B[POST /admin/.../ban] --> U[(users)]
-    B --> US[(отзыв сессий)]
+    B["POST admin ban"] --> U[(users)]
+    B --> US[user_sessions]
     B --> I[(incidents)]
     B --> M[email]
 ```

@@ -26,9 +26,9 @@ class Settings(BaseSettings):
     oauth_google_client_secret: str = ""
     oauth_github_client_id: str = ""
     oauth_github_client_secret: str = ""
-    avatar_dir: str = "backend/storage/avatars"
+    avatar_dir: str = "/app/storage/avatars"
     avatar_max_bytes: int = 2_000_000
-    documents_dir: str = "backend/storage/documents"
+    documents_dir: str = "/app/storage/documents"
 
     email: str = ""
     email_password: str = ""

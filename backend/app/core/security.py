@@ -2,23 +2,13 @@ import uuid
 import secrets
 import bcrypt
 import jwt
+import re
+import string
 
 from datetime import datetime, timedelta, timezone
-from base64 import b64encode, urlsafe_b64decode, urlsafe_b64encode
-from cryptography.hazmat.primitives.asymmetric import ed25519
-from cryptography.hazmat.primitives import serialization
 
 from app.core.config import settings
 from app.models.user import UserRole
-
-
-def _urlsafe_b64decode_nopad(value: str) -> bytes:
-    """
-    Decode base64url string that may come with or without '=' padding.
-    """
-    normalized = value.strip()
-    normalized += "=" * (-len(normalized) % 4)
-    return urlsafe_b64decode(normalized)
 
 
 def _decode_jwt(token: str) -> dict | None:
@@ -30,7 +20,6 @@ def _decode_jwt(token: str) -> dict | None:
         return None
 
 
-# bcrypt: cost = BCRYPT_ROUNDS (see OWASP / settings)
 def hash_password(plain: str) -> str:
     """Hash plain password with bcrypt using configured cost."""
     hashed = bcrypt.hashpw(
@@ -39,7 +28,7 @@ def hash_password(plain: str) -> str:
     )
     return hashed.decode("ascii")
 
-# verify password
+
 def verify_password(plain: str, password_hash: str) -> bool:
     """Verify plain password against bcrypt hash."""
     try:
@@ -50,7 +39,7 @@ def verify_password(plain: str, password_hash: str) -> bool:
     except ValueError:
         return False
 
-# create access token for JWT
+
 def create_access_token(
     user_id: uuid.UUID,
     email: str,
@@ -66,14 +55,14 @@ def create_access_token(
         "sid": str(session_id) if session_id is not None else None,
         "email": email,
         "role": role.value if isinstance(role, UserRole) else str(role),
-        "iat": int(now.timestamp()), 
+        "iat": int(now.timestamp()),
         "exp": int(expire.timestamp()),
     }
     if payload["sid"] is None:
         payload.pop("sid", None)
     return jwt.encode(payload, settings.jwt_secret_key, algorithm="HS256")
 
-# get user_id from JWT token, return user_id or None if token is invalid or expired
+
 def get_id_from_token(token: str) -> uuid.UUID | None:
     """Decode JWT and return user id (sub) or None when token is invalid."""
     payload = _decode_jwt(token)
@@ -97,71 +86,46 @@ def get_session_id_from_token(token: str) -> uuid.UUID | None:
     except Exception:
         return None
 
-def generate_keys() -> tuple[bytes, str]:
-    """
-    Generate key pair Ed25519.
-    Returns:
-        public_key_bytes (bytes): 32 bytes of public keys
-        secret_key_b64 (str): seed secret key base64
-    """
-    private_key = ed25519.Ed25519PrivateKey.generate()
-    public_key = private_key.public_key()
-    
-    seed = private_key.private_bytes_raw()
-    public_key_bytes = public_key.public_bytes_raw()
-    
-    secret_key_b64 = b64encode(seed).decode('ascii')
-    return public_key_bytes, secret_key_b64
 
-def generate_challenge() -> tuple[bytes, str]:
-    """Generate a 32-byte random challenge and its URL-safe base64 encoding."""
-    challenge_bytes = secrets.token_bytes(32)
-    challenge_b64 = urlsafe_b64encode(challenge_bytes).decode('ascii')
-    return (challenge_bytes, challenge_b64)
-
-def verify_signature(public_key_bytes: bytes, message: bytes, signature_b64: str) -> bool:
-    """
-    Verify an Ed25519 signature using the raw public key.
-    Returns True if the signature is valid, False otherwise.
-    """
-    try:
-        signature = _urlsafe_b64decode_nopad(signature_b64)
-        public_key = ed25519.Ed25519PublicKey.from_public_bytes(public_key_bytes)
-        public_key.verify(signature, message)
-        return True
-    except Exception as e:
-        print("VERIFY ERROR:", e)
-        return False
+_API_KEY_NAME_RE = re.compile(r"^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,62}[a-zA-Z0-9])?$")
+_SECRET_HEX_LEN = 64
 
 
-def verify_api_secret_matches_public_key(secret_key_b64: str, public_key_bytes: bytes) -> bool:
-    """
-    Validate that the provided API secret (base64 seed/private key bytes)
-    corresponds to the stored API public key.
-    """
-    try:
-        seed = _urlsafe_b64decode_nopad(secret_key_b64)
-        private_key = ed25519.Ed25519PrivateKey.from_private_bytes(seed)
-        derived_public = private_key.public_key().public_bytes(
-            encoding=serialization.Encoding.Raw,
-            format=serialization.PublicFormat.Raw,
+def validate_api_key_name(name: str) -> None:
+    n = name.strip()
+    if not n or len(n) > 64 or not _API_KEY_NAME_RE.match(n):
+        raise ValueError(
+            "Invalid key name: use 1–64 characters (letters, digits, hyphen; no underscores)."
         )
-        return secrets.compare_digest(derived_public, public_key_bytes)
-    except Exception:
-        return False
 
 
-def derive_public_key_from_api_secret(secret_key_b64: str) -> bytes | None:
+def generate_api_public_id(length: int = 12) -> str:
+    alphabet = string.ascii_letters + string.digits
+    return "".join(secrets.choice(alphabet) for _ in range(length))
+
+
+def generate_api_secret_hex() -> str:
+    return secrets.token_hex(32)
+
+
+def parse_composite_api_key(raw: str) -> tuple[str, str, str]:
     """
-    Derive Ed25519 public key bytes from API secret (base64 private seed bytes).
-    Returns None when secret is malformed.
+    Parse API key string: {name}_{public_id}_{secret_hex}.
+    Name must not contain underscores (validated separately).
     """
+    parts = raw.split("_", 2)
+    if len(parts) != 3:
+        raise ValueError("invalid format")
+    name, public_id, secret_hex = parts[0], parts[1], parts[2]
+    validate_api_key_name(name)
+    if len(public_id) < 8 or len(public_id) > 32:
+        raise ValueError("invalid public id")
+    if not public_id.isalnum():
+        raise ValueError("invalid public id")
+    if len(secret_hex) != _SECRET_HEX_LEN:
+        raise ValueError("invalid secret")
     try:
-        seed = _urlsafe_b64decode_nopad(secret_key_b64)
-        private_key = ed25519.Ed25519PrivateKey.from_private_bytes(seed)
-        return private_key.public_key().public_bytes(
-            encoding=serialization.Encoding.Raw,
-            format=serialization.PublicFormat.Raw,
-        )
-    except Exception:
-        return None
+        bytes.fromhex(secret_hex)
+    except ValueError:
+        raise ValueError("invalid secret") from None
+    return name, public_id, secret_hex

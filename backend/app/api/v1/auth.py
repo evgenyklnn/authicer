@@ -30,14 +30,14 @@ def get_ip(request: Request) -> str:
 @router.post("/register", response_model=RegisterResponse, status_code=201)
 def register(body: RegisterRequest, db: DbSession, request: Request) -> RegisterResponse:
     """Register user with email/password and return created user payload."""
-    user = register_user(db, body, get_ip(request=request))
+    user = register_user(db, body)
     return RegisterResponse(id=user.id, email=user.email)
 
 
 @router.post("/login", response_model=LoginResponse)
 def login(body: LoginRequest, db: DbSession, request: Request, response: Response) -> LoginResponse:
     """Authenticate user and return access token + token type."""
-    user, token_type = authenticate_user(db, body, get_ip(request))
+    user, token_type = authenticate_user(db, body)
 
     # For 2FA flows token_type may be "refresh" (legacy behavior); don't set cookies there yet.
     if token_type == "bearer":

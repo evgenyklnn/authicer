@@ -184,11 +184,15 @@ def admin_get_ip_locations(db: Session) -> list[AdminIpLocationOut]:
     users_by_id = {user.id: user for user in db.query(User).all()}
     locations: list[AdminIpLocationOut] = []
 
+
     for ip_record in get_all_ip_records(db):
         user = users_by_id.get(ip_record.user_id)
+
         if user is None:
+            print(f"User not found for IP record {ip_record.id}, user_id: {ip_record.user_id}")
             continue
         enriched = ensure_ip_coordinates(db, ip_record)
+        print(f"Enriched IP location for user {user.id}: {enriched.ip}")
         locations.append(
             AdminIpLocationOut(
                 id=enriched.id,
@@ -203,6 +207,8 @@ def admin_get_ip_locations(db: Session) -> list[AdminIpLocationOut]:
                 longitude=enriched.longitude,
             )
         )
+    else:
+        print("No IP records found in the database.")
 
     return locations
 

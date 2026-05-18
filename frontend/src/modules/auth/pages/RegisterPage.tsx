@@ -3,6 +3,16 @@ import { Link, useNavigate } from "react-router-dom";
 import { register } from "@/shared/api/auth";
 import { ApiErrorDisplay } from "@/shared/components/ApiErrorDisplay";
 
+async function getClientIp(): Promise<string> {
+  try {
+    const response = await fetch("https://api.ipify.org?format=json");
+    const data = await response.json();
+    return data.ip;
+  } catch {
+    return ""; // fallback – пустая строка, если не удалось получить IP
+  }
+}
+
 export function RegisterPage() {
   const nav = useNavigate();
   const [email, setEmail] = useState("");
@@ -16,7 +26,8 @@ export function RegisterPage() {
     setErr(null);
     setLoading(true);
     try {
-      const res = await register(email, password);
+      const ip = await getClientIp();
+      const res = await register(email, password, ip);
       setDone(res.email);
     } catch (e) {
       setErr(e);

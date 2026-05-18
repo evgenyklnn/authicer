@@ -5,12 +5,13 @@ from uuid import UUID
 class ApiKeyOut(BaseModel):
     id: UUID
     name: str
-    public_key: str
+    public_id: str
+    secret_hint: str
     created_at: datetime
     last_used_at: datetime | None
-    
+
 class KeysGetResponse(BaseModel):
-    status: str 
+    status: str
     keys: list[ApiKeyOut]
 
 class KeysCreateRequest(BaseModel):
@@ -18,8 +19,7 @@ class KeysCreateRequest(BaseModel):
 
 class KeysCreateResponse(BaseModel):
     status: str
-    key: ApiKeyOut
-    secret_key: str
+    api_key: str
 
 class KeysDeleteResponse(BaseModel):
     status: str

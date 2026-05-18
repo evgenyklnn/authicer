@@ -33,14 +33,17 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 CREATE TABLE api_keys (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL,
-    public_key BYTEA NOT NULL,
     name VARCHAR(255) NOT NULL,
+    public_id VARCHAR(32) NOT NULL,
+    secret_hash VARCHAR(255) NOT NULL,
+    secret_hint VARCHAR(8) NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     last_used_at TIMESTAMPTZ,
     revoked_at TIMESTAMPTZ,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+CREATE UNIQUE INDEX ix_api_keys_public_id ON api_keys (public_id);
 CREATE INDEX ix_api_keys_user_id ON api_keys(user_id);
 CREATE INDEX ix_api_keys_revoked_at ON api_keys(revoked_at);
 
@@ -51,7 +54,7 @@ CREATE TABLE devices (
     user_id UUID NOT NULL,
     api_key_id UUID NOT NULL,
     fingerprint_hash BYTEA NOT NULL,
-    status device_status NOT NULL DEFAULT 'PENDING',
+    status device_status NOT NULL DEFAULT 'ACTIVE',
     pending_expires_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     last_used TIMESTAMPTZ,
@@ -63,19 +66,6 @@ CREATE INDEX ix_devices_user_id ON devices(user_id);
 CREATE INDEX ix_devices_api_key_id ON devices(api_key_id);
 CREATE INDEX ix_devices_status ON devices(status);
 CREATE INDEX ix_devices_pending_expires_at ON devices(pending_expires_at);
-
-CREATE TABLE challenges (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    device_id UUID NOT NULL,
-    challenge BYTEA NOT NULL,
-    expires_at TIMESTAMPTZ NOT NULL,
-    used BOOLEAN NOT NULL DEFAULT false,
-    FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE
-);
-
-CREATE INDEX ix_challenges_device_id ON challenges(device_id);
-CREATE INDEX ix_challenges_expires_at ON challenges(expires_at);
-CREATE INDEX ix_challenges_used ON challenges(used);
 
 CREATE TYPE notification_type AS ENUM ('info', 'warning', 'critical', 'admin');
 

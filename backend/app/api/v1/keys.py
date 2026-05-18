@@ -22,9 +22,9 @@ def keys_get(db: DbSession, authorization: str = Header(...)) -> KeysGetResponse
 
 @router.post("/api-keys", response_model=KeysCreateResponse)
 def keys_create(body: KeysCreateRequest, db: DbSession, authorization: str = Header(...)) -> KeysCreateResponse:
-    """Create API key and return one-time secret material."""
-    status, key, secret = keys_service_create(db, authorization, body.name)
-    return KeysCreateResponse(status=status, key=key, secret_key=secret)
+    """Create API key; response body is the full key string (show once)."""
+    status, api_key = keys_service_create(db, authorization, body.name)
+    return KeysCreateResponse(status=status, api_key=api_key)
 
 
 @router.delete("/api-keys/{key_id}", response_model=KeysDeleteResponse)

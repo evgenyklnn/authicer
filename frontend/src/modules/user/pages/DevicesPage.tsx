@@ -1,33 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import FingerprintJS from "@fingerprintjs/fingerprintjs";
-import * as ed from "@noble/ed25519";
 import { ApiErrorDisplay } from "@/shared/components/ApiErrorDisplay";
-import { getApiKeys } from "@/shared/api/keys";
-import { deleteDevice, deviceRegister, deviceVerify, getDevices } from "@/shared/api/fingerprint";
-import { getAccessToken, setAccessToken } from "@/shared/session";
+import { deleteDevice, deviceRegister, getDevices } from "@/shared/api/fingerprint";
+import { getAccessToken } from "@/shared/session";
 import { readJwtSub } from "@/shared/jwt";
-import type { ApiKeyOut, DeviceOut, DeviceStatus } from "@/shared/api/types";
+import type { DeviceOut, DeviceStatus } from "@/shared/api/types";
 
 const APP_ID = import.meta.env.VITE_APP_ID ?? "authicer-web";
-
-function base64ToBytes(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-function base64UrlToBytes(b64url: string): Uint8Array {
-  const b64 = b64url.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((b64url.length + 3) % 4);
-  return base64ToBytes(b64);
-}
-
-function bytesToBase64Url(bytes: Uint8Array): string {
-  let bin = "";
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
+const SPA_DEVICE_KEY_ID = (import.meta.env.VITE_SPA_DEVICE_KEY_ID as string | undefined)?.trim() ?? "";
 
 function formatWhen(iso: string | null) {
   if (!iso) return "-";
@@ -53,11 +34,7 @@ export function DevicesPage() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<unknown>(null);
 
-  const [keys, setKeys] = useState<ApiKeyOut[]>([]);
   const [devices, setDevices] = useState<DeviceOut[]>([]);
-
-  const [selectedKeyId, setSelectedKeyId] = useState<string>("");
-  const [secretKey, setSecretKey] = useState("");
 
   const [registerBusy, setRegisterBusy] = useState(false);
   const [deleteBusyId, setDeleteBusyId] = useState<string | null>(null);
@@ -69,9 +46,7 @@ export function DevicesPage() {
     setErr(null);
     setLoading(true);
     try {
-      const [keysRes, devicesRes] = await Promise.all([getApiKeys(token), getDevices(token)]);
-      setKeys(keysRes.keys ?? []);
-      setSelectedKeyId((prev) => prev || keysRes.keys?.[0]?.id || "");
+      const devicesRes = await getDevices(token);
       setDevices(devicesRes.devices ?? []);
     } catch (e) {
       setErr(e);
@@ -101,7 +76,9 @@ export function DevicesPage() {
   return (
     <div className="dc-card">
       <h1>Devices</h1>
-      <p className="dc-sub">Register this browser as a trusted device using fingerprint and API key signature.</p>
+      <p className="dc-sub">
+        Register this browser using your fingerprint. Registration uses the built-in SPA key only.
+      </p>
 
       {err ? <ApiErrorDisplay error={err} /> : null}
       {okMsg ? (
@@ -118,50 +95,23 @@ export function DevicesPage() {
         <h2 id="device-register-heading" className="dc-settings-h2">
           Register device
         </h2>
-
-        <div className="dc-field">
-          <label htmlFor="device-key">Key</label>
-          <select
-            id="device-key"
-            className="dc-input"
-            value={selectedKeyId}
-            onChange={(e) => setSelectedKeyId(e.target.value)}
-            disabled={registerBusy || loading}
-          >
-            {(keys ?? []).map((k) => (
-              <option key={k.id} value={k.id}>
-                {k.name}
-              </option>
-            ))}
-          </select>
-          <p className="dc-sub" style={{ marginTop: "0.5rem", marginBottom: 0 }}>
-            Pick which API key should be associated with this device.
+        {!SPA_DEVICE_KEY_ID ? (
+          <p className="dc-sub" style={{ marginTop: "0.5rem", marginBottom: "0.75rem", color: "#b54708" }}>
+            Missing `VITE_SPA_DEVICE_KEY_ID` in frontend env.
           </p>
-        </div>
-
-        <div className="dc-field">
-          <label htmlFor="device-secret">Secret key (base64 seed)</label>
-          <input
-            id="device-secret"
-            className="dc-input"
-            value={secretKey}
-            onChange={(e) => setSecretKey(e.target.value)}
-            disabled={registerBusy || loading}
-            placeholder="Paste secret_key from key creation"
-            autoComplete="off"
-          />
-          <p className="dc-sub" style={{ marginTop: "0.5rem", marginBottom: 0 }}>
-            Needed to sign the server challenge. We do not store it.
-          </p>
-        </div>
+        ) : null}
 
         <button
           type="button"
           className="dc-btn dc-btn-primary"
-          disabled={registerBusy || loading || !selectedKeyId || !secretKey.trim() || !userId}
+          disabled={registerBusy || loading || !SPA_DEVICE_KEY_ID || !userId}
           onClick={async () => {
             if (!userId) {
               setErr(new Error("Missing user id in access token."));
+              return;
+            }
+            if (!SPA_DEVICE_KEY_ID) {
+              setErr(new Error("Missing VITE_SPA_DEVICE_KEY_ID."));
               return;
             }
             setErr(null);
@@ -172,30 +122,22 @@ export function DevicesPage() {
               const result = await fp.get();
               const fingerprint = result.visitorId;
 
-              const reg = await deviceRegister({
-                user_id: userId,
-                app_id: APP_ID,
-                fingerprint,
-                key_id: selectedKeyId,
-              });
+              const reg = await deviceRegister(
+                {
+                  user_id: userId,
+                  app_id: APP_ID,
+                  fingerprint,
+                  key_id: SPA_DEVICE_KEY_ID,
+                },
+                accessToken,
+              );
 
-              if (!reg.device_id || !reg.challenge) {
-                throw new Error("Server did not return device_id/challenge.");
+              if (!reg.device_id) {
+                throw new Error("Server did not return device_id.");
               }
 
+              setOkMsg("Device registered.");
               await refresh();
-
-              const seed = base64ToBytes(secretKey.trim());
-              const challenge = base64UrlToBytes(reg.challenge);
-              const signatureBytes = await ed.signAsync(challenge, seed);
-              const signature = bytesToBase64Url(signatureBytes);
-
-              const ver = await deviceVerify({ device_id: String(reg.device_id), signature });
-              if (!ver.token) throw new Error("Server did not return token.");
-
-              setAccessToken(ver.token);
-              setOkMsg("Device registered and verified.");
-              await refresh(ver.token);
             } catch (e) {
               setErr(e);
             } finally {

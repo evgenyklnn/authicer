@@ -39,7 +39,8 @@ export type TotpRecoverResponse = {
 export type ApiKeyOut = {
   id: string;
   name: string;
-  public_key: string;
+  public_id: string;
+  secret_hint: string;
   created_at: string;
   last_used_at: string | null;
 };
@@ -55,8 +56,7 @@ export type KeysCreateRequest = {
 
 export type KeysCreateResponse = {
   status: string;
-  key: ApiKeyOut;
-  secret_key: string;
+  api_key: string;
 };
 
 export type KeysDeleteResponse = {
@@ -77,21 +77,11 @@ export type FingerprintRegisterResponse = {
   challenge: string | null;
 };
 
-export type FingerprintVerifyRequest = {
-  device_id: string;
-  signature: string;
-  key_id?: string | null;
-};
-
-export type FingerprintVerifyResponse = {
-  status: string;
-  token: string | null;
-};
-
 export type FingerprintChallengeRequest = {
   app_id: string;
   email: string;
   fingerprint: string;
+  ip_address: string;
 };
 
 export type FingerprintChallengeResponse = {

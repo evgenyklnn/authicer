@@ -1,13 +1,20 @@
-import base64
 from uuid import UUID, uuid4
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
+
 from app.models.key import ApiKey
 from app.models.user import User
 from app.schemas.keys import ApiKeyOut
 from app.core.exceptions import AppError
 from app.core.user_access import ensure_user_not_banned
 from datetime import datetime
-from app.core.security import get_id_from_token, generate_keys
+from app.core.security import (
+    get_id_from_token,
+    hash_password,
+    validate_api_key_name,
+    generate_api_public_id,
+    generate_api_secret_hex,
+)
 
 def _get_authenticated_user(db: Session, authorization: str) -> User:
     if not authorization.startswith("Bearer "):
@@ -46,58 +53,84 @@ def update_key_last_used(db: Session, key_id: UUID):
     db.query(ApiKey).filter(ApiKey.id == key_id).update({"last_used_at": datetime.utcnow()})
     db.commit()
 
-def add_key_to_db(db: Session, user_id: int, name: str, public_key_bytes: bytes) -> ApiKey:
+def add_key_to_db(
+    db: Session,
+    user_id: UUID,
+    name: str,
+    public_id: str,
+    secret_hash: str,
+    secret_hint: str,
+    id: UUID = uuid4()
+) -> ApiKey:
     new_key = ApiKey(
-        id=uuid4(),
+        id=id,
         user_id=user_id,
-        public_key=public_key_bytes,
         name=name,
+        public_id=public_id,
+        secret_hash=secret_hash,
+        secret_hint=secret_hint,
         created_at=datetime.utcnow(),
         last_used_at=None,
         revoked_at=None,
     )
     db.add(new_key)
     db.commit()
+    db.refresh(new_key)
     return new_key
 
-def keys_service_create(db: Session, authorization: str, name: str) -> tuple[str, ApiKeyOut, str]:
+def keys_service_create(db: Session, authorization: str, name: str) -> tuple[str, str]:
     user = _get_authenticated_user(db, authorization)
-    
-    public_key_bytes, secret_key_b64  = generate_keys()
-    api_key = add_key_to_db(db, user.id, name, public_key_bytes)
-    
-    key_out = ApiKeyOut(
-        id=api_key.id,
-        name=api_key.name,
-        public_key=base64.b64encode(api_key.public_key).decode('utf-8'),
-        created_at=api_key.created_at,
-        last_used_at=api_key.last_used_at,
-    )
+    try:
+        validate_api_key_name(name)
+    except ValueError as e:
+        raise AppError("INVALID_KEY_NAME", str(e), 400) from e
 
-    return "200", key_out, secret_key_b64
+    trimmed = name.strip()
 
+    for _ in range(8):
+        secret_hex = generate_api_secret_hex()
+        secret_hash = hash_password(secret_hex)
+        secret_hint = secret_hex[:4]
+        public_id = generate_api_public_id(12)
+        try:
+            add_key_to_db(
+                db,
+                user.id,
+                trimmed,
+                public_id,
+                secret_hash,
+                secret_hint,
+            )
+        except IntegrityError:
+            db.rollback()
+            continue
+        token = f"{trimmed}_{public_id}_{secret_hex}"
+        return "200", token
+
+    raise AppError("SERVER_ERROR", "Could not allocate a unique key id.", 500)
 
 def keys_service_get(db: Session, authorization: str) -> tuple[str, list[ApiKeyOut]]:
     user = _get_authenticated_user(db, authorization)
-    
+
     try:
         db_keys = db.query(ApiKey).filter(
             ApiKey.user_id == user.id,
             ApiKey.revoked_at.is_(None)
         ).all()
-        
+
         keys_out = []
         for key in db_keys:
             keys_out.append(ApiKeyOut(
                 id=key.id,
                 name=key.name,
-                public_key=base64.b64encode(key.public_key).decode('utf-8'),
+                public_id=key.public_id,
+                secret_hint=key.secret_hint,
                 created_at=key.created_at,
                 last_used_at=key.last_used_at
             ))
-        
+
         return "200", keys_out
-    except:
+    except Exception:
         raise AppError(
                 "SERVER_ERROR",
                 "unexpected server error",

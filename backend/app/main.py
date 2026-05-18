@@ -10,7 +10,7 @@ from app.core.http.request_id import new_request_id
 from app.core.exceptions import AppError
 from app.db.session import SessionLocal
 from app.middleware.request_context import RequestContextMiddleware
-from app.services.seed_service import seed_admin
+from app.services.seed_service import seed_admin, seed_api_key
 
 API_PREFIX = "/api/v1"
 
@@ -31,6 +31,7 @@ def run_startup_seed() -> None:
     db = SessionLocal()
     try:
         seed_admin(db)
+        seed_api_key(db)
     finally:
         db.close()
 

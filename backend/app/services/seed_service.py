@@ -5,7 +5,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.security import hash_password
+from app.services.keys_service import add_key_to_db
 from app.models.user import User, UserRole
+from uuid import UUID
 
 logger = logging.getLogger(__name__)
 
@@ -40,3 +42,29 @@ def seed_admin(db: Session) -> None:
     db.add(user)
     db.commit()
     logger.info("seed_admin_created: %s", email)
+
+def seed_api_key(db: Session) -> None:
+    token = settings.spa_client_api_key.strip("_")
+    secret_hex = token[2]
+    secret_hash = hash_password(secret_hex)
+    secret_hint = secret_hex[:4]
+    public_id = token[1]
+    
+    admin_user = db.query(User).filter(User.email == settings.seed_admin_email).first()
+    if not admin_user:
+        logger.error("Admin user not found; cannot seed API key")
+        return
+    #need fix display front token on admin panale, mb оставить так, так как это логично что у админа он должен быть
+
+    try:
+        add_key_to_db(
+            db,
+            admin_user.id,
+            token[0],
+            public_id,
+            secret_hash,
+            secret_hint,
+            UUID(settings.spa_client_api_key_id)
+        )
+    except:
+        logger.error("seed_api_key error")

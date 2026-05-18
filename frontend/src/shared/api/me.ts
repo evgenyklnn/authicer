@@ -1,6 +1,15 @@
 import { ApiError, fetchJson } from "./client";
 import type { DocumentsListResponse, MeResponse } from "./types";
 
+/** Client-side avatar size limit (10 MB). */
+export const AVATAR_MAX_BYTES = 10 * 1024 * 1024;
+
+export function validateAvatarFileSize(file: File): void {
+  if (file.size > AVATAR_MAX_BYTES) {
+    throw new Error("File is too large. Maximum size is 10 MB.");
+  }
+}
+
 function bearer(token: string): HeadersInit {
   return { Authorization: `Bearer ${token}` };
 }
@@ -31,6 +40,7 @@ export function changePassword(
 
 /** Upload avatar (multipart). Backend returns 204 */
 export async function uploadAvatar(accessToken: string, file: File): Promise<void> {
+  validateAvatarFileSize(file);
   const body = new FormData();
   body.append("file", file);
   const res = await fetch("/api/v1/me/avatar", {

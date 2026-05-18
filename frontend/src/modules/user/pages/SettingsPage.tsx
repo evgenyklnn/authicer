@@ -18,6 +18,7 @@ import {
   getMe,
   uploadDocument,
   uploadAvatar,
+  validateAvatarFileSize,
 } from "@/shared/api/me";
 import { getAccessToken } from "@/shared/session";
 import type { DocumentOut, MeResponse } from "@/shared/api/types";
@@ -151,6 +152,13 @@ export function SettingsPage() {
     if (!file) return;
     setAvatarErr(null);
 
+    try {
+      validateAvatarFileSize(file);
+    } catch (err) {
+      setAvatarErr(err);
+      return;
+    }
+
     skipNextAvatarBlobFetch.current = true;
     if (avatarObjectUrlRef.current) {
       URL.revokeObjectURL(avatarObjectUrlRef.current);
@@ -282,6 +290,9 @@ export function SettingsPage() {
         <h2 id="settings-avatar-heading" className="dc-settings-h2">
           Avatar
         </h2>
+        <p className="dc-sub" style={{ marginBottom: "0.75rem" }}>
+          JPEG, PNG, or WebP, up to 10 MB.
+        </p>
         {avatarErr ? <ApiErrorDisplay error={avatarErr} /> : null}
         <div className="dc-avatar-row">
           <div className="dc-avatar-preview" aria-hidden={!avatarPreview}>

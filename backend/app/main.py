@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -13,6 +15,7 @@ from app.middleware.request_context import RequestContextMiddleware
 from app.services.seed_service import seed_admin, seed_api_key
 
 API_PREFIX = "/api/v1"
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="Authicer API",
@@ -27,13 +30,16 @@ app.add_middleware(RequestContextMiddleware)
 
 @app.on_event("startup")
 def run_startup_seed() -> None:
-    """Seed bootstrap data like the first admin account."""
-    db = SessionLocal()
+    """Seed bootstrap data (non-fatal: API starts even if seed fails)."""
     try:
-        seed_admin(db)
-        seed_api_key(db)
-    finally:
-        db.close()
+        db = SessionLocal()
+        try:
+            seed_admin(db)
+            seed_api_key(db)
+        finally:
+            db.close()
+    except Exception:
+        logger.exception("startup seed failed; API will still start")
 
 
 @app.on_event("shutdown")

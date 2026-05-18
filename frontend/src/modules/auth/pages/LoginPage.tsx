@@ -15,7 +15,7 @@ type PendingDeviceChallenge = {
   challenge: string;
 };
 
-function startOAuth(provider: "google" | "github") {
+function startOAuth(provider: "telegram" | "github") {
   window.location.href = `/api/v1/auth/oauth/${provider}/authorize`;
 }
 
@@ -181,15 +181,15 @@ export function LoginPage() {
         <div className="dc-oauth-squares" aria-label="OAuth providers">
           <button
             type="button"
-            className="dc-oauth-square dc-oauth-square--google"
-            onClick={() => startOAuth("google")}
-            title="Continue with Google"
-            aria-label="Continue with Google"
+            className="dc-oauth-square dc-oauth-square--telegram"
+            onClick={() => startOAuth("telegram")}
+            title="Continue with Telegram"
+            aria-label="Continue with Telegram"
           >
-            <span className="dc-oauth-square__icon" aria-hidden>
-              G
+            <span className="dc-oauth-square__icon dc-oauth-square__icon--telegram" aria-hidden>
+              <img src="/media/telegram-plane.svg" alt="" width={22} height={22} />
             </span>
-            <span className="dc-oauth-square__label">Google</span>
+            <span className="dc-oauth-square__label">Telegram</span>
           </button>
           <button
             type="button"
@@ -198,8 +198,8 @@ export function LoginPage() {
             title="Continue with GitHub"
             aria-label="Continue with GitHub"
           >
-            <span className="dc-oauth-square__icon" aria-hidden>
-              GH
+            <span className="dc-oauth-square__icon dc-oauth-square__icon--github" aria-hidden>
+              <img src="/media/github.svg" alt="" width={22} height={22} />
             </span>
             <span className="dc-oauth-square__label">GitHub</span>
           </button>

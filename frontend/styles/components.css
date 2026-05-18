@@ -357,10 +357,25 @@
   border-radius: 8px;
   display: grid;
   place-items: center;
-  font-size: 0.72rem;
-  font-weight: 900;
-  letter-spacing: 0.02em;
-  background: rgba(6, 20, 30, 0.08);
+  background: rgba(6, 20, 30, 0.06);
+}
+
+.dc-oauth-square__icon img {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+.dc-oauth-square--telegram .dc-oauth-square__icon--telegram {
+  background: rgba(42, 171, 238, 0.12);
+}
+
+.dc-oauth-square__icon--telegram img {
+  filter: invert(48%) sepia(79%) saturate(2476%) hue-rotate(176deg) brightness(95%) contrast(92%);
+}
+
+.dc-oauth-square--github .dc-oauth-square__icon--github {
+  background: rgba(36, 41, 46, 0.08);
 }
 
 .dc-oauth-square__label {
@@ -369,12 +384,47 @@
   line-height: 1;
 }
 
-.dc-oauth-square--google .dc-oauth-square__icon {
-  color: #db4437;
+.dc-btn-oauth {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  width: 100%;
 }
 
-.dc-oauth-square--github .dc-oauth-square__icon {
-  color: #24292e;
+.dc-btn-oauth__icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+.dc-btn-oauth--telegram {
+  background: rgba(42, 171, 238, 0.14);
+  border-color: rgba(42, 171, 238, 0.35);
+  color: var(--dc-navy);
+}
+
+.dc-btn-oauth--telegram:hover {
+  background: rgba(42, 171, 238, 0.22);
+  border-color: rgba(42, 171, 238, 0.5);
+}
+
+.dc-btn-oauth--telegram .dc-btn-oauth__icon {
+  filter: invert(48%) sepia(79%) saturate(2476%) hue-rotate(176deg) brightness(95%) contrast(92%);
+}
+
+.dc-btn-oauth--github {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(12, 40, 50, 0.16);
+  color: var(--dc-navy-soft);
+}
+
+.dc-btn-oauth--github:hover {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(12, 40, 50, 0.22);
+}
+
+.dc-btn-oauth--github .dc-btn-oauth__icon {
+  filter: none;
 }
 
 .dc-spinner {

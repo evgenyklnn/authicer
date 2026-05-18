@@ -70,6 +70,15 @@ export function ApiDocsPage() {
   -d "{\\"app_id\\":\\"demo\\",\\"email\\":\\"buyer@example.com\\",\\"fingerprint\\":\\"fp-demo-1\\"}"`}</pre>
       </div>
 
+      <p className="dc-sub" style={{ marginTop: "1rem" }}>
+        Полная OpenAPI-спецификация (все эндпоинты, ошибки):{" "}
+        <code>docs/api/swagger.yaml</code> в репозитории — откройте в{" "}
+        <a href="https://editor.swagger.io/" target="_blank" rel="noreferrer">
+          Swagger Editor
+        </a>
+        .
+      </p>
+
       <p className="dc-hero-links">
         <Link to="/app/api-keys">Get API key</Link>
         {" · "}

@@ -9,11 +9,11 @@ class OAuthProviderMeta:
     scope: str
 
 
-GOOGLE = OAuthProviderMeta(
-    id="google",
-    authorize_url="https://accounts.google.com/o/oauth2/v2/auth",
-    token_url="https://oauth2.googleapis.com/token",
-    scope="openid email profile",
+TELEGRAM = OAuthProviderMeta(
+    id="telegram",
+    authorize_url="https://oauth.telegram.org/auth",
+    token_url="https://oauth.telegram.org/token",
+    scope="openid profile phone",
 )
 
 GITHUB = OAuthProviderMeta(
@@ -24,6 +24,9 @@ GITHUB = OAuthProviderMeta(
 )
 
 OAUTH_PROVIDERS: dict[str, OAuthProviderMeta] = {
-    GOOGLE.id: GOOGLE,
+    TELEGRAM.id: TELEGRAM,
     GITHUB.id: GITHUB,
 }
+
+TELEGRAM_OIDC_ISSUER = "https://oauth.telegram.org"
+TELEGRAM_JWKS_URL = "https://oauth.telegram.org/.well-known/jwks.json"

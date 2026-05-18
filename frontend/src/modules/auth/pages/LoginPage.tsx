@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import FingerprintJS from "@fingerprintjs/fingerprintjs";
 import { login } from "@/shared/api/auth";
 import { resolvePostLoginPath } from "@/shared/auth-routing";
@@ -19,17 +19,26 @@ async function getClientIp(): Promise<string> {
   }
 }
 
-function startOAuth(provider: "google" | "github") {
+function startOAuth(provider: "telegram" | "github") {
   window.location.href = `/api/v1/auth/oauth/${provider}/authorize`;
 }
 
 export function LoginPage() {
   const nav = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [deviceLoading, setDeviceLoading] = useState(false);
   const [err, setErr] = useState<unknown>(null);
+
+  useEffect(() => {
+    const code = searchParams.get("oauth_error");
+    const message = searchParams.get("oauth_message");
+    if (!code || !message) return;
+    setErr(new Error(message));
+    setSearchParams({}, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -128,15 +137,15 @@ export function LoginPage() {
         <div className="dc-oauth-squares" aria-label="OAuth providers">
           <button
             type="button"
-            className="dc-oauth-square dc-oauth-square--google"
-            onClick={() => startOAuth("google")}
-            title="Continue with Google"
-            aria-label="Continue with Google"
+            className="dc-oauth-square dc-oauth-square--telegram"
+            onClick={() => startOAuth("telegram")}
+            title="Continue with Telegram"
+            aria-label="Continue with Telegram"
           >
-            <span className="dc-oauth-square__icon" aria-hidden>
-              G
+            <span className="dc-oauth-square__icon dc-oauth-square__icon--telegram" aria-hidden>
+              <img src="/media/telegram-plane.svg" alt="" width={22} height={22} />
             </span>
-            <span className="dc-oauth-square__label">Google</span>
+            <span className="dc-oauth-square__label">Telegram</span>
           </button>
           <button
             type="button"
@@ -145,8 +154,8 @@ export function LoginPage() {
             title="Continue with GitHub"
             aria-label="Continue with GitHub"
           >
-            <span className="dc-oauth-square__icon" aria-hidden>
-              GH
+            <span className="dc-oauth-square__icon dc-oauth-square__icon--github" aria-hidden>
+              <img src="/media/github.svg" alt="" width={22} height={22} />
             </span>
             <span className="dc-oauth-square__label">GitHub</span>
           </button>

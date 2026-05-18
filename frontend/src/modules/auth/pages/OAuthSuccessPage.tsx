@@ -18,7 +18,7 @@ export function OAuthSuccessPage() {
       const tt = (params.get("token_type") ?? "bearer").toLowerCase();
 
       if (!access) {
-        setErr("No token in URL. Open this page only after signing in with GitHub or Google.");
+        setErr("No token in URL. Open this page only after signing in with GitHub or Telegram.");
         return;
       }
 

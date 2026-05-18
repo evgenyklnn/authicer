@@ -30,11 +30,6 @@ export function OAuthPage() {
           Continue with GitHub
         </button>
       </div>
-      <div className="dc-muted-box">
-        In @BotFather add your site under Bot Settings → Web Login (Allowed URLs) and set{" "}
-        <code>OAUTH_CALLBACK_URL</code> to the backend callback, e.g.{" "}
-        <code>https://authicer.waslab.top/api/v1/auth/oauth/callback</code>.
-      </div>
       <p className="dc-sub" style={{ marginTop: "1.25rem", marginBottom: 0 }}>
         <Link to="/login">Back to email login</Link>
       </p>

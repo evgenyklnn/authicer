@@ -84,36 +84,59 @@ export function UsersPage() {
   const [banReason, setBanReason] = useState("");
   const [banDuration, setBanDuration] = useState("60");
 
-  async function refresh() {
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-    setErr(null);
-    setLoading(true);
-    try {
-      const parsedIncidentLimit = Number.parseInt(incidentLimit, 10);
-      const [usersRes, locationsRes, incidentsRes] = await Promise.all([
-        getAdminUsers(token),
-        getAdminIpLocations(token),
-        getAdminIncidents(token, {
-          incident_type: incidentTypeFilter || undefined,
-          notification_type: incidentLevelFilter || undefined,
-          limit: Number.isNaN(parsedIncidentLimit) ? 100 : parsedIncidentLimit,
-        }),
-      ]);
-      setUsers(usersRes.users ?? []);
-      setLocations(locationsRes.locations ?? []);
-      setIncidents(incidentsRes.incidents ?? []);
-    } catch (e) {
-      setErr(e);
-      setUsers([]);
-      setLocations([]);
-      setIncidents([]);
-    } finally {
-      setLoading(false);
-    }
+ async function refresh() {
+  if (!token) {
+    setLoading(false);
+    return;
   }
+  setErr(null);
+  setLoading(true);
+  try {
+    const parsedIncidentLimit = Number.parseInt(incidentLimit, 10);
+    const [usersRes, locationsRes, incidentsRes] = await Promise.allSettled([
+      getAdminUsers(token),
+      getAdminIpLocations(token),
+      getAdminIncidents(token, {
+        incident_type: incidentTypeFilter || undefined,
+        notification_type: incidentLevelFilter || undefined,
+        limit: Number.isNaN(parsedIncidentLimit) ? 100 : parsedIncidentLimit,
+      }),
+    ]);
+
+    // Обработка пользователей
+    if (usersRes.status === 'fulfilled') {
+      setUsers(usersRes.value.users ?? []);
+    } else {
+      console.error('Failed to load users', usersRes.reason);
+      setUsers([]);
+      setErr(usersRes.reason); // показываем ошибку, но не блокируем остальное
+    }
+
+    // Обработка локаций
+    if (locationsRes.status === 'fulfilled') {
+      setLocations(locationsRes.value.locations ?? []);
+    } else {
+      console.error('Failed to load locations', locationsRes.reason);
+      setLocations([]);
+    }
+
+    // Обработка инцидентов
+    if (incidentsRes.status === 'fulfilled') {
+      setIncidents(incidentsRes.value.incidents ?? []);
+    } else {
+      console.error('Failed to load incidents', incidentsRes.reason);
+      setIncidents([]);
+    }
+  } catch (e) {
+    // Общая ошибка (маловероятна, но оставим)
+    setErr(e);
+    setUsers([]);
+    setLocations([]);
+    setIncidents([]);
+  } finally {
+    setLoading(false);
+  }
+}
 
   useEffect(() => {
     if (!token) return;

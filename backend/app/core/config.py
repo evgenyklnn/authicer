@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = True
     seed_admin_email: str = ""
     seed_admin_password: str = ""
+    # Same value as frontend VITE_SPA_CLIENT_API_KEY (trusted first-party UI client).
+    spa_client_api_key: str = ""
+    spa_client_api_key_id: str = ""
     ip_lookup_base_url: str = "https://ipwho.is/"
     ip_lookup_timeout_seconds: float = 5.0
     

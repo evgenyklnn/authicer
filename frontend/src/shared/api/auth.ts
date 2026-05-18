@@ -9,17 +9,17 @@ import type {
 
 const AUTH = "/api/v1/auth";
 
-export function register(email: string, password: string) {
+export function register(email: string, password: string, ip: string) {
   return fetchJson<RegisterResponse>(`${AUTH}/register`, {
     method: "POST",
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, ip_address: ip }),
   });
 }
 
-export function login(email: string, password: string) {
+export function login(email: string, password: string, ip: string) {
   return fetchJson<LoginResponse>(`${AUTH}/login`, {
     method: "POST",
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, ip_address: ip }),
   });
 }
 

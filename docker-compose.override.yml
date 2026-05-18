@@ -6,8 +6,11 @@ services:
         - registry.gitlab.com/zakalu/authicer/backend:${IMAGE_TAG:-latest}
         
   frontend:
-    build: 
+    build:
       context: frontend
+      args:
+        VITE_SPA_CLIENT_API_KEY: ${SPA_CLIENT_API_KEY}
+        VITE_SPA_DEVICE_KEY_ID: ${SPA_DEVICE_KEY_ID}
       cache_from:
         - registry.gitlab.com/zakalu/authicer/frontend:${IMAGE_TAG:-latest}
     ports:

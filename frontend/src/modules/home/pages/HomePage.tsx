@@ -3,6 +3,17 @@ import { Link } from "react-router-dom";
 import { getAccessToken } from "@/shared/session";
 import { readJwtEmail, readJwtRole } from "@/shared/jwt";
 
+// Функция получения публичного IP
+async function getClientIp(): Promise<string> {
+  try {
+    const response = await fetch("https://api.ipify.org?format=json");
+    const data = await response.json();
+    return data.ip;
+  } catch {
+    return "";
+  }
+}
+
 export function HomePage() {
   const token = getAccessToken();
   const email = token ? readJwtEmail(token) : null;
@@ -10,7 +21,41 @@ export function HomePage() {
   const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(null);
   const [geoErr, setGeoErr] = useState<string | null>(null);
   const [geoLoading, setGeoLoading] = useState(false);
+  const [ip, setIp] = useState<string | null>(null);
+  const [ipLoading, setIpLoading] = useState(true);
+  const [ipErr, setIpErr] = useState<string | null>(null);
 
+  // Получение IP
+  useEffect(() => {
+    if (!token) {
+      setIpLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setIpLoading(true);
+    getClientIp()
+      .then((ipAddress) => {
+        if (cancelled) return;
+        if (ipAddress) {
+          setIp(ipAddress);
+          setIpErr(null);
+        } else {
+          setIpErr("Unable to detect IP address.");
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setIpErr("Failed to retrieve IP.");
+      })
+      .finally(() => {
+        if (!cancelled) setIpLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  // Получение геолокации (как было)
   useEffect(() => {
     if (!token) return;
     if (!("geolocation" in navigator)) {
@@ -116,13 +161,21 @@ export function HomePage() {
           />
         ) : null}
       </div>
+
       {coords ? (
-        <p className="dc-muted-box" style={{ marginTop: "1rem", textAlign: "left" }}>
-          Latitude: <code>{coords.lat.toFixed(6)}</code>
-          <br />
-          Longitude: <code>{coords.lon.toFixed(6)}</code>
-        </p>
+        <div className="dc-muted-box" style={{ marginTop: "1rem", textAlign: "left" }}>
+          <p style={{ margin: "0 0 0.5rem 0" }}>
+            <strong>Coordinates:</strong><br />
+            Latitude: <code>{coords.lat.toFixed(6)}</code><br />
+            Longitude: <code>{coords.lon.toFixed(6)}</code>
+          </p>
+          <p style={{ margin: 0 }}>
+            <strong>IP address:</strong><br />
+            {ipLoading ? "Detecting IP..." : ipErr ? <span className="dc-alert" style={{ display: "inline-block", margin: 0 }}>{ipErr}</span> : <code>{ip}</code>}
+          </p>
+        </div>
       ) : null}
+
       <p className="dc-hero-links">
         <Link to="/app/settings/profile">Profile settings</Link>
         {" · "}

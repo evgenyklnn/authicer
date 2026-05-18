@@ -42,7 +42,7 @@ def _safe_notify(
         logger.warning("notify_failed: %s", type(exc).__name__)
 
 # register user with email and password and return User model
-def register_user(db: Session, data: RegisterRequest, ip: str) -> User:
+def register_user(db: Session, data: RegisterRequest) -> User:
     email_norm = str(data.email).lower().strip()
     user = User(
         email=email_norm,
@@ -60,23 +60,13 @@ def register_user(db: Session, data: RegisterRequest, ip: str) -> User:
             409,
         ) from None
 
-    save_user_ip(db, user.id, ip)
+    save_user_ip(db, user.id, data.ip_address)
     _safe_notify(db, "New user registered", NotificationType.ADMIN, user.id, IncidentType.ACCOUNT_REGISTER, {"email": user.email})
     return user
 
-# login user with email and password and return JWT or raise AppError 401 with the same text (anti user-enumeration)
-def login_user(db: Session, data: LoginRequest, ip: str) -> tuple[str, str]:
-    user, token_type = authenticate_user(db, data, ip)
-    token = create_access_token(user.id, user.email, user.role)
-    user_id = get_id_from_token(token=token)
-    if user_id is not None:
-        save_user_ip(db, user_id, ip)
-    return token, token_type
-
-
-def authenticate_user(db: Session, data: LoginRequest, ip: str) -> tuple[User, str]:
+def authenticate_user(db: Session, data: LoginRequest) -> tuple[User, str]:
     """Validate credentials and return (User, token_type)."""
-    user, token_type = try_login_user(db, str(data.email), data.password, ip)
+    user, token_type = try_login_user(db, str(data.email), data.password, data.ip_address)
     if user is None:
         raise AppError(
             "INVALID_CREDENTIALS",
@@ -118,10 +108,14 @@ def try_login_user(db: Session, email: str, password: str, ip: str) -> tuple[Use
         return None, "bearer"
     if not verify_password(password, user.password_hash):
         return None, "bearer"
+    
     ip_address = get_ip_address(db, user.id)
     if ip_address and ip_address != ip:
         _safe_notify(db, "Login from new IP address", NotificationType.WARNING, user.id, IncidentType.ACCOUNT_LOCKOUT, {"old_ip": ip_address, "new_ip": ip})
         save_user_ip(db, user.id, ip)
+    if not ip_address:
+        save_user_ip(db, user.id, ip)
+
     if user.two_factor_enabled:
         token_type = "refresh"
     else:

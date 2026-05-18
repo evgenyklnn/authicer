@@ -22,10 +22,10 @@ class FingerprintRegisterRequest(BaseModel):
     user_id: str
     app_id: str
     fingerprint: str
-    key_id: Optional[str] = None  # optional for public API (secret-only auth)
+    key_id: str
 
 class FingerprintRegisterResponse(BaseModel):
-    status: str 
+    status: str
     device_id: Optional[UUID] = None
     challenge: Optional[str] = None
 
@@ -33,6 +33,7 @@ class FingerprintChallengeRequest(BaseModel):
     app_id: str
     email: str
     fingerprint: str
+    ip_address: str
 
 class FingerprintChallengeResponse(BaseModel):
     status: str
@@ -40,19 +41,10 @@ class FingerprintChallengeResponse(BaseModel):
     token: Optional[str] = None
     challenge: Optional[str] = None
 
-class FingerprintVerifyRequest(BaseModel):
-    device_id: str
-    signature: str
-    key_id: Optional[str] = None
-
-class FingerprintVerifyResponse(BaseModel):
-    status: str
-    token: Optional[str] = None
-
 class FingerprintGetDevicesResponse(BaseModel):
     status: str
     devices: list[DeviceOut]
 
 class FingerprintDeviceDeleteResponse(BaseModel):
     status: str
-    message: str    
+    message: str

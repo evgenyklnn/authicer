@@ -1,19 +1,16 @@
 from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Annotated
-from uuid import UUID
-
 from fastapi import Cookie, Depends, Header
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError
 from app.core.security import (
-    derive_public_key_from_api_secret,
     get_id_from_token,
     get_session_id_from_token,
-    verify_api_secret_matches_public_key,
 )
+from app.api.device_auth import resolve_user_composite_api_key
 from app.core.user_access import ensure_user_not_banned
 from app.db.session import get_db
 from app.models.key import ApiKey
@@ -74,6 +71,35 @@ def get_current_user(
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
+def get_user_from_bearer_session(db: Session, authorization: str) -> User:
+    """Validate Authorization Bearer as a non-revoked user session (no cookie fallback)."""
+    if not authorization.startswith("Bearer "):
+        raise AppError("UNAUTHORIZED", "Bearer token required.", 401)
+    token = authorization[7:]
+    user_id = get_id_from_token(token)
+    if user_id is None:
+        raise AppError("INVALID_TOKEN", "Invalid or expired token.", 401)
+    session_id = get_session_id_from_token(token)
+    if session_id is None:
+        raise AppError("INVALID_TOKEN", "Token missing session id.", 401)
+    sess = db.get(UserSession, session_id)
+    if sess is None or sess.user_id != user_id:
+        raise AppError("UNAUTHORIZED", "Session is invalid.", 401)
+    if sess.revoked_at is not None:
+        raise AppError("UNAUTHORIZED", "Session revoked.", 401)
+    if sess.expires_at <= datetime.now(timezone.utc):
+        raise AppError("UNAUTHORIZED", "Session expired.", 401)
+    user = db.get(User, user_id)
+    if user is None:
+        raise AppError("USER_NOT_FOUND", "User not found.", 401)
+    should_reset_ban = ensure_user_not_banned(user.is_active, user.ban_until)
+    if should_reset_ban:
+        user.is_active = True
+        user.ban_until = None
+        db.commit()
+    return user
+
+
 def require_role(role: UserRole | str) -> Callable[[CurrentUser], User]:
     required_role = UserRole(role)
 
@@ -87,45 +113,15 @@ def require_role(role: UserRole | str) -> Callable[[CurrentUser], User]:
 
 def get_api_key_from_headers(
     db: DbSession,
-    api_key_id: str | None = Header(default=None, alias="X-Api-Key-Id"),
-    api_key_secret: str | None = Header(default=None, alias="X-Api-Key-Secret"),
+    x_api_key: str | None = Header(default=None, alias="X-Api-Key"),
 ) -> ApiKey:
     """
-    Resolve integration API key from external headers.
-
-    Required headers:
-      - X-Api-Key-Id: UUID of api_keys.id
-      - X-Api-Key-Secret: one-time secret returned by key creation
+    Resolve user composite API key from X-Api-Key (no SPA shortcut).
+    Format: {name}_{public_id}_{secret_hex}
     """
-    if not api_key_secret:
-        raise AppError("API_KEY_REQUIRED", "Missing X-Api-Key-Secret header.", 401)
-
-    # Optional fast-path when client still sends key id.
-    if api_key_id:
-        try:
-            key_uuid = UUID(api_key_id)
-        except ValueError:
-            raise AppError("INVALID_API_KEY", "Invalid API key id format.", 401)
-        api_key = db.get(ApiKey, key_uuid)
-        if api_key is None or api_key.revoked_at is not None:
-            raise AppError("INVALID_API_KEY", "API key is invalid or revoked.", 401)
-        if not verify_api_secret_matches_public_key(api_key_secret, api_key.public_key):
-            raise AppError("INVALID_API_KEY", "API key secret is invalid.", 401)
-        return api_key
-
-    # Secret-only mode: derive public key and resolve matching integration.
-    public_key_bytes = derive_public_key_from_api_secret(api_key_secret)
-    if public_key_bytes is None:
-        raise AppError("INVALID_API_KEY", "API key secret is invalid.", 401)
-
-    api_key = (
-        db.query(ApiKey)
-        .filter(ApiKey.public_key == public_key_bytes, ApiKey.revoked_at.is_(None))
-        .first()
-    )
-    if api_key is None:
-        raise AppError("INVALID_API_KEY", "API key is invalid or revoked.", 401)
-    return api_key
+    if not x_api_key or not str(x_api_key).strip():
+        raise AppError("API_KEY_REQUIRED", "Missing X-Api-Key header.", 401)
+    return resolve_user_composite_api_key(db, str(x_api_key).strip())
 
 
 ApiKeyAuth = Annotated[ApiKey, Depends(get_api_key_from_headers)]

@@ -40,7 +40,7 @@ def oauth_callback(
             "Missing code or state.",
             400,
         )
-    user = complete_oauth_login(db, code, state)
+    user = complete_oauth_login(db, code, state.strip())
     access_token, refresh_token = create_login_session_and_tokens(
         db,
         user=user,

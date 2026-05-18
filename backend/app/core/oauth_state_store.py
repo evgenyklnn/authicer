@@ -1,62 +1,64 @@
-"""Short-lived OAuth state for providers with tight `state` length limits (e.g. Telegram)."""
+"""OAuth state for Telegram (short `state` param) via HMAC-signed payload — no Redis required."""
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import json
 import secrets
-
-from redis import Redis
-from redis.exceptions import RedisError
+import time
 
 from app.core.config import settings
 from app.core.exceptions import AppError
 
-_KEY_PREFIX = "oauth:state:"
-_redis: Redis | None = None
+_MAC_LEN = 16
 
 
-def _client() -> Redis:
-    global _redis
-    if _redis is None:
-        _redis = Redis.from_url(settings.redis_url, decode_responses=True)
-    return _redis
+def _signing_key() -> bytes:
+    return hashlib.sha256(settings.jwt_secret_key.encode("utf-8")).digest()
 
 
-def issue_short_oauth_state(provider: str, *, code_verifier: str) -> str:
-    """Return a short random state and store PKCE verifier in Redis."""
-    state = secrets.token_urlsafe(16)
-    ttl = max(60, settings.oauth_state_expire_minutes * 60)
-    payload = json.dumps({"provider": provider, "cv": code_verifier})
-    try:
-        _client().setex(f"{_KEY_PREFIX}{state}", ttl, payload)
-    except RedisError as e:
-        raise AppError(
-            "SERVER_ERROR",
-            "OAuth state storage is unavailable.",
-            503,
-        ) from e
-    return state
+def issue_telegram_oauth_state(*, code_verifier: str) -> str:
+    """Return a short signed state embedding the PKCE verifier (Telegram length limit)."""
+    exp = int(time.time()) + settings.oauth_state_expire_minutes * 60
+    raw = json.dumps({"p": "telegram", "e": exp, "v": code_verifier}, separators=(",", ":")).encode(
+        "utf-8"
+    )
+    mac = hmac.new(_signing_key(), raw, hashlib.sha256).digest()[:_MAC_LEN]
+    return base64.urlsafe_b64encode(raw + mac).decode("ascii").rstrip("=")
 
 
-def consume_short_oauth_state(state: str) -> tuple[str, str] | None:
-    """Load and delete short OAuth state; return None if not found."""
-    if not state or "." in state:
+def parse_telegram_oauth_state(state: str) -> tuple[str, str] | None:
+    """Verify signed Telegram state; return (provider, code_verifier) or None if not our format."""
+    cleaned = state.strip()
+    if not cleaned or "." in cleaned:
         return None
-    key = f"{_KEY_PREFIX}{state}"
+    pad = "=" * (-len(cleaned) % 4)
     try:
-        raw = _client().get(key)
-        if raw is None:
-            return None
-        _client().delete(key)
-    except RedisError as e:
-        raise AppError(
-            "SERVER_ERROR",
-            "OAuth state storage is unavailable.",
-            503,
-        ) from e
-    data = json.loads(raw)
-    provider = data.get("provider")
-    verifier = data.get("cv")
-    if not isinstance(provider, str) or not isinstance(verifier, str) or not verifier:
+        blob = base64.urlsafe_b64decode(cleaned + pad)
+    except ValueError:
         return None
-    return provider, verifier
+    if len(blob) <= _MAC_LEN:
+        return None
+    raw, got_mac = blob[:-_MAC_LEN], blob[-_MAC_LEN:]
+    expected = hmac.new(_signing_key(), raw, hashlib.sha256).digest()[:_MAC_LEN]
+    if not hmac.compare_digest(expected, got_mac):
+        return None
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    if data.get("p") != "telegram":
+        return None
+    exp = data.get("e")
+    verifier = data.get("v")
+    if not isinstance(exp, int) or not isinstance(verifier, str) or not verifier:
+        return None
+    if exp < int(time.time()):
+        raise AppError(
+            "OAUTH_INVALID_STATE",
+            "Invalid or expired OAuth state.",
+            400,
+        )
+    return "telegram", verifier

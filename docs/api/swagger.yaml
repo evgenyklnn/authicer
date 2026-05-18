@@ -1,0 +1,3967 @@
+openapi: 3.0.3
+info:
+  title: Authicer API
+  version: 0.2.0
+  description: 'HTTP API сервиса Authicer (адаптивная аутентификация).
+
+
+    **Аутентификация:**
+
+    - `Authorization: Bearer <access_token>`
+
+    - Cookies `authicer_access` / `authicer_refresh` (браузерные сценарии)
+
+    - Заголовки `X-Api-Key-Secret` (+ опционально `X-Api-Key-Id`) для `/public/*`
+
+
+    **Ошибки:** `{ "error": { "code", "message", "requestId" } }`, заголовок `X-Request-Id`.
+
+    Коды: `backend/docs/api-errors.md`.
+
+
+    **Fingerprint:** поле `status` в теле `"200"` | `"202"` — не HTTP-статус.'
+  contact:
+    name: Authicer
+  license:
+    name: Proprietary
+paths:
+  /auth/register:
+    post:
+      tags:
+      - auth
+      summary: Register
+      description: Register user with email/password and return created user payload.
+      operationId: register_api_v1_auth_register_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/login:
+    post:
+      tags:
+      - auth
+      summary: Login
+      description: Authenticate user and return access token + token type.
+      operationId: login_api_v1_auth_login_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/refresh:
+    post:
+      tags:
+      - auth
+      summary: Refresh
+      operationId: refresh_api_v1_auth_refresh_post
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/logout:
+    post:
+      tags:
+      - auth
+      summary: Logout
+      operationId: logout_api_v1_auth_logout_post
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/oauth/{provider}/authorize:
+    get:
+      tags:
+      - oauth
+      summary: Oauth Authorize
+      description: Start OAuth flow and redirect browser to provider authorize URL.
+      operationId: oauth_authorize_api_v1_auth_oauth__provider__authorize_get
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Provider
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/oauth/callback:
+    get:
+      tags:
+      - oauth
+      summary: Oauth Callback
+      description: Complete OAuth callback and redirect to frontend with token in hash.
+      operationId: oauth_callback_api_v1_auth_oauth_callback_get
+      parameters:
+      - name: code
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Code
+      - name: state
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: State
+      - name: error
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+      - name: error_description
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error Description
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/totp-setup:
+    post:
+      tags:
+      - totp
+      summary: Totp Setup
+      description: Generate TOTP secret and recovery codes for authenticated user.
+      operationId: totp_setup_api_v1_auth_totp_setup_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TotpSetupRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TotpSetupResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/totp-verify:
+    post:
+      tags:
+      - totp
+      summary: Totp Verify
+      description: Verify one-time code and exchange refresh-like token to access token.
+      operationId: totp_verify_api_v1_auth_totp_verify_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TotpVerifyRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TotpVerifyResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/totp-recover:
+    post:
+      tags:
+      - totp
+      summary: Totp Recover
+      description: Recover login with recovery code and return access token + TOTP status.
+      operationId: totp_recover_api_v1_auth_totp_recover_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TotpRecoverRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TotpRecoverResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/totp-disable:
+    post:
+      tags:
+      - totp
+      summary: Totp Disable
+      description: Disable TOTP protection using valid recovery code.
+      operationId: totp_disable_api_v1_auth_totp_disable_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TotpDisableRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/device-challenge:
+    post:
+      tags:
+      - fingerprint
+      summary: Fingerprint Device Challenge
+      description: Start device challenge flow for provided fingerprint and email.
+      operationId: fingerprint_device_challenge_api_v1_auth_device_challenge_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FingerprintChallengeRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FingerprintChallengeResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/device-verify:
+    post:
+      tags:
+      - fingerprint
+      summary: Fingerprint Device Verify
+      description: Verify signed challenge for device and return auth token.
+      operationId: fingerprint_device_verify_api_v1_auth_device_verify_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FingerprintVerifyRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FingerprintVerifyResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/device-register:
+    post:
+      tags:
+      - fingerprint
+      summary: Fingerprint Device Register
+      description: Register a new trusted device and return challenge payload.
+      operationId: fingerprint_device_register_api_v1_auth_device_register_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FingerprintRegisterRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FingerprintRegisterResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/devices:
+    get:
+      tags:
+      - fingerprint
+      summary: Fingerprint Device List
+      description: List trusted devices for current authenticated user.
+      operationId: fingerprint_device_list_api_v1_auth_devices_get
+      parameters:
+      - name: authorization
+        in: header
+        required: true
+        schema:
+          type: string
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FingerprintGetDevicesResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/devices/{devices_id}:
+    delete:
+      tags:
+      - fingerprint
+      summary: Fingerprint Device Delete
+      description: Delete trusted device by id for current authenticated user.
+      operationId: fingerprint_device_delete_api_v1_auth_devices__devices_id__delete
+      parameters:
+      - name: devices_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Devices Id
+      - name: authorization
+        in: header
+        required: true
+        schema:
+          type: string
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FingerprintDeviceDeleteResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /public/device-challenge:
+    post:
+      tags:
+      - public-fingerprint
+      summary: Public Device Challenge
+      description: 'Start external device challenge flow.
+
+        Requires X-Api-Key-Id + X-Api-Key-Secret headers.'
+      operationId: public_device_challenge_api_v1_public_device_challenge_post
+      parameters:
+      - name: X-Api-Key-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Api-Key-Id
+      - name: X-Api-Key-Secret
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Api-Key-Secret
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FingerprintChallengeRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FingerprintChallengeResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - ApiKeySecret: []
+      - ApiKeySecret: []
+        ApiKeyId: []
+  /public/device-verify:
+    post:
+      tags:
+      - public-fingerprint
+      summary: Public Device Verify
+      description: 'Verify external signed challenge for device.
+
+        Requires X-Api-Key-Id + X-Api-Key-Secret headers.'
+      operationId: public_device_verify_api_v1_public_device_verify_post
+      parameters:
+      - name: X-Api-Key-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Api-Key-Id
+      - name: X-Api-Key-Secret
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Api-Key-Secret
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FingerprintVerifyRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FingerprintVerifyResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - ApiKeySecret: []
+      - ApiKeySecret: []
+        ApiKeyId: []
+  /public/device-register:
+    post:
+      tags:
+      - public-fingerprint
+      summary: Public Device Register
+      description: 'Register external trusted device.
+
+        Requires X-Api-Key-Id + X-Api-Key-Secret headers.'
+      operationId: public_device_register_api_v1_public_device_register_post
+      parameters:
+      - name: X-Api-Key-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Api-Key-Id
+      - name: X-Api-Key-Secret
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Api-Key-Secret
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FingerprintRegisterRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FingerprintRegisterResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - ApiKeySecret: []
+      - ApiKeySecret: []
+        ApiKeyId: []
+  /me:
+    get:
+      tags:
+      - me
+      summary: Get Me
+      description: Return profile/settings snapshot for current authenticated user.
+      operationId: get_me_api_v1_me_get
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /me/password:
+    post:
+      tags:
+      - me
+      summary: Update Password
+      description: Change password for current user after validating current password.
+      operationId: update_password_api_v1_me_password_post
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /me/avatar:
+    post:
+      tags:
+      - me
+      summary: Upload Avatar
+      description: Upload and replace current user avatar (JPEG/PNG/WEBP).
+      operationId: upload_avatar_api_v1_me_avatar_post
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_upload_avatar_api_v1_me_avatar_post'
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      tags:
+      - me
+      summary: Get Avatar
+      description: Return avatar file for current authenticated user.
+      operationId: get_avatar_api_v1_me_avatar_get
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - me
+      summary: Remove Avatar
+      description: Delete current user avatar and fallback to default avatar behavior.
+      operationId: remove_avatar_api_v1_me_avatar_delete
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /me/sessions:
+    get:
+      tags:
+      - me
+      summary: Me Sessions List
+      operationId: me_sessions_list_api_v1_me_sessions_get
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionsListResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /me/sessions/{session_id}/revoke:
+    post:
+      tags:
+      - me
+      summary: Me Sessions Revoke
+      operationId: me_sessions_revoke_api_v1_me_sessions__session_id__revoke_post
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Session Id
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionRevokeResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /me/documents:
+    post:
+      tags:
+      - me
+      summary: Upload Document
+      description: Upload arbitrary user document (any extension, no size limit).
+      operationId: upload_document_api_v1_me_documents_post
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_upload_document_api_v1_me_documents_post'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Upload Document Api V1 Me Documents Post
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      tags:
+      - me
+      summary: Get Documents
+      operationId: get_documents_api_v1_me_documents_get
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentsListResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /me/documents/{document_id}:
+    get:
+      tags:
+      - me
+      summary: Download Document
+      operationId: download_document_api_v1_me_documents__document_id__get
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Document Id
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - me
+      summary: Remove Document
+      operationId: remove_document_api_v1_me_documents__document_id__delete
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Document Id
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /me/api-keys:
+    get:
+      tags:
+      - keys
+      summary: Keys Get
+      description: List API keys available for the current authenticated user.
+      operationId: keys_get_api_v1_me_api_keys_get
+      parameters:
+      - name: authorization
+        in: header
+        required: true
+        schema:
+          type: string
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeysGetResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+      - keys
+      summary: Keys Create
+      description: Create API key and return one-time secret material.
+      operationId: keys_create_api_v1_me_api_keys_post
+      parameters:
+      - name: authorization
+        in: header
+        required: true
+        schema:
+          type: string
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeysCreateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeysCreateResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /me/api-keys/{key_id}:
+    delete:
+      tags:
+      - keys
+      summary: Keys Revoke
+      description: Revoke API key by id for current authenticated user.
+      operationId: keys_revoke_api_v1_me_api_keys__key_id__delete
+      parameters:
+      - name: key_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Key Id
+      - name: authorization
+        in: header
+        required: true
+        schema:
+          type: string
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeysDeleteResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/users/{target_user_id}/ban:
+    post:
+      tags:
+      - admin
+      summary: Ban User
+      description: Ban user by id with reason/message and optional duration metadata.
+      operationId: ban_user_api_v1_admin_users__target_user_id__ban_post
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: target_user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Target User Id
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserBanRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserBanResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/users/{target_user_id}/unban:
+    post:
+      tags:
+      - admin
+      summary: Unban User
+      description: Remove user ban by id.
+      operationId: unban_user_api_v1_admin_users__target_user_id__unban_post
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: target_user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Target User Id
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserBanRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserBanResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/users/{target_user_id}/change_right:
+    post:
+      tags:
+      - admin
+      summary: Change User Right
+      description: Change user role/rights for target user.
+      operationId: change_user_right_api_v1_admin_users__target_user_id__change_right_post
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: target_user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Target User Id
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserBanRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserBanResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/users/{target_user_id}:
+    delete:
+      tags:
+      - admin
+      summary: Delete User
+      description: Delete user account by id.
+      operationId: delete_user_api_v1_admin_users__target_user_id__delete
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: target_user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Target User Id
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserDeleteResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/users:
+    get:
+      tags:
+      - admin
+      summary: Get Users
+      description: List users visible to admin account.
+      operationId: get_users_api_v1_admin_users_get
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserGetResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/users/{target_user_id}/sessions/revoke:
+    post:
+      tags:
+      - admin
+      summary: Revoke User Sessions
+      description: Revoke all active sessions for target user.
+      operationId: revoke_user_sessions_api_v1_admin_users__target_user_id__sessions_revoke_post
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: target_user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Target User Id
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserSessionsRevokeResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/ip-locations:
+    get:
+      tags:
+      - admin
+      summary: Get Ip Locations
+      description: List stored user IPs with map coordinates for the admin dashboard.
+      operationId: get_ip_locations_api_v1_admin_ip_locations_get
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminIpLocationsResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/incidents:
+    get:
+      tags:
+      - admin
+      summary: Get Admin Incidents
+      description: List incidents for the admin panel with optional filters.
+      operationId: get_admin_incidents_api_v1_admin_incidents_get
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: user_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: User Id
+      - name: incident_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Incident Type
+      - name: notification_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notification Type
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 100
+          title: Limit
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminIncidentsResponse'
+        '400':
+          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'password: Password must contain at least one digit'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /health:
+    get:
+      summary: Health
+      description: Simple liveness check for API availability
+      operationId: health_api_v1_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties:
+                  type: string
+                type: object
+                title: Response Health Api V1 Health Get
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  schemas:
+    AdminIncidentOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        email:
+          type: string
+          title: Email
+        incident_type:
+          type: string
+          title: Incident Type
+        weight:
+          type: integer
+          title: Weight
+        timestamp:
+          type: string
+          format: date-time
+          title: Timestamp
+        notification_type:
+          type: string
+          title: Notification Type
+        message:
+          type: string
+          title: Message
+        details:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: string
+          - type: 'null'
+          title: Details
+      type: object
+      required:
+      - id
+      - user_id
+      - email
+      - incident_type
+      - weight
+      - timestamp
+      - notification_type
+      - message
+      - details
+      title: AdminIncidentOut
+    AdminIncidentsResponse:
+      properties:
+        incidents:
+          items:
+            $ref: '#/components/schemas/AdminIncidentOut'
+          type: array
+          title: Incidents
+      type: object
+      required:
+      - incidents
+      title: AdminIncidentsResponse
+    AdminIpLocationOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        email:
+          type: string
+          title: Email
+        role:
+          $ref: '#/components/schemas/UserRole'
+        is_active:
+          type: boolean
+          title: Is Active
+        last_login_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Login At
+        ip:
+          type: string
+          title: Ip
+        country:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Country
+        latitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Latitude
+        longitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Longitude
+      type: object
+      required:
+      - id
+      - user_id
+      - email
+      - role
+      - is_active
+      - last_login_at
+      - ip
+      - country
+      - latitude
+      - longitude
+      title: AdminIpLocationOut
+    AdminIpLocationsResponse:
+      properties:
+        locations:
+          items:
+            $ref: '#/components/schemas/AdminIpLocationOut'
+          type: array
+          title: Locations
+      type: object
+      required:
+      - locations
+      title: AdminIpLocationsResponse
+    AdminUserBanRequest:
+      properties:
+        ban_reason:
+          type: string
+          title: Ban Reason
+        message:
+          type: string
+          title: Message
+          default: ''
+        time_ban:
+          type: integer
+          minimum: 0.0
+          title: Time Ban
+          default: 0
+      type: object
+      required:
+      - ban_reason
+      title: AdminUserBanRequest
+    AdminUserBanResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        message:
+          type: string
+          title: Message
+      type: object
+      required:
+      - status
+      - message
+      title: AdminUserBanResponse
+    AdminUserDeleteResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        message:
+          type: string
+          title: Message
+      type: object
+      required:
+      - status
+      - message
+      title: AdminUserDeleteResponse
+    AdminUserGetResponse:
+      properties:
+        users:
+          items:
+            $ref: '#/components/schemas/UserOut'
+          type: array
+          title: Users
+      type: object
+      required:
+      - users
+      title: AdminUserGetResponse
+    AdminUserSessionsRevokeResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        message:
+          type: string
+          title: Message
+        revoked_sessions_count:
+          type: integer
+          title: Revoked Sessions Count
+      type: object
+      required:
+      - status
+      - message
+      - revoked_sessions_count
+      title: AdminUserSessionsRevokeResponse
+    ApiKeyOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        public_key:
+          type: string
+          title: Public Key
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        last_used_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Used At
+      type: object
+      required:
+      - id
+      - name
+      - public_key
+      - created_at
+      - last_used_at
+      title: ApiKeyOut
+    Body_upload_avatar_api_v1_me_avatar_post:
+      properties:
+        file:
+          type: string
+          contentMediaType: application/octet-stream
+          title: File
+      type: object
+      required:
+      - file
+      title: Body_upload_avatar_api_v1_me_avatar_post
+    Body_upload_document_api_v1_me_documents_post:
+      properties:
+        file:
+          type: string
+          contentMediaType: application/octet-stream
+          title: File
+      type: object
+      required:
+      - file
+      title: Body_upload_document_api_v1_me_documents_post
+    ChangePasswordRequest:
+      properties:
+        current_password:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Current Password
+        new_password:
+          type: string
+          maxLength: 128
+          minLength: 8
+          title: New Password
+      type: object
+      required:
+      - current_password
+      - new_password
+      title: ChangePasswordRequest
+    DeviceOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        api_key_id:
+          type: string
+          format: uuid
+          title: Api Key Id
+        fingerprint_hash:
+          type: string
+          title: Fingerprint Hash
+        status:
+          $ref: '#/components/schemas/DeviceStatus'
+        pending_expires_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Pending Expires At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        last_used:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Used
+      type: object
+      required:
+      - id
+      - user_id
+      - api_key_id
+      - fingerprint_hash
+      - status
+      - created_at
+      title: DeviceOut
+    DeviceStatus:
+      type: string
+      enum:
+      - PENDING
+      - ACTIVE
+      title: DeviceStatus
+    DocumentOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        name:
+          type: string
+          title: Name
+        size_bytes:
+          type: integer
+          title: Size Bytes
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - name
+      - size_bytes
+      - created_at
+      title: DocumentOut
+    DocumentsListResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        documents:
+          items:
+            $ref: '#/components/schemas/DocumentOut'
+          type: array
+          title: Documents
+      type: object
+      required:
+      - status
+      - documents
+      title: DocumentsListResponse
+    FingerprintChallengeRequest:
+      properties:
+        app_id:
+          type: string
+          title: App Id
+        email:
+          type: string
+          title: Email
+        fingerprint:
+          type: string
+          title: Fingerprint
+      type: object
+      required:
+      - app_id
+      - email
+      - fingerprint
+      title: FingerprintChallengeRequest
+    FingerprintChallengeResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        device_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Device Id
+        token:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Token
+        challenge:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Challenge
+      type: object
+      required:
+      - status
+      title: FingerprintChallengeResponse
+    FingerprintDeviceDeleteResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        message:
+          type: string
+          title: Message
+      type: object
+      required:
+      - status
+      - message
+      title: FingerprintDeviceDeleteResponse
+    FingerprintGetDevicesResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        devices:
+          items:
+            $ref: '#/components/schemas/DeviceOut'
+          type: array
+          title: Devices
+      type: object
+      required:
+      - status
+      - devices
+      title: FingerprintGetDevicesResponse
+    FingerprintRegisterRequest:
+      properties:
+        user_id:
+          type: string
+          title: User Id
+        app_id:
+          type: string
+          title: App Id
+        fingerprint:
+          type: string
+          title: Fingerprint
+        key_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Key Id
+      type: object
+      required:
+      - user_id
+      - app_id
+      - fingerprint
+      title: FingerprintRegisterRequest
+    FingerprintRegisterResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        device_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Device Id
+        challenge:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Challenge
+      type: object
+      required:
+      - status
+      title: FingerprintRegisterResponse
+    FingerprintVerifyRequest:
+      properties:
+        device_id:
+          type: string
+          title: Device Id
+        signature:
+          type: string
+          title: Signature
+        key_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Key Id
+      type: object
+      required:
+      - device_id
+      - signature
+      title: FingerprintVerifyRequest
+    FingerprintVerifyResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        token:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Token
+      type: object
+      required:
+      - status
+      title: FingerprintVerifyResponse
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    KeysCreateRequest:
+      properties:
+        name:
+          type: string
+          title: Name
+      type: object
+      required:
+      - name
+      title: KeysCreateRequest
+    KeysCreateResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        key:
+          $ref: '#/components/schemas/ApiKeyOut'
+        secret_key:
+          type: string
+          title: Secret Key
+      type: object
+      required:
+      - status
+      - key
+      - secret_key
+      title: KeysCreateResponse
+    KeysDeleteResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        message:
+          type: string
+          title: Message
+      type: object
+      required:
+      - status
+      - message
+      title: KeysDeleteResponse
+    KeysGetResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        keys:
+          items:
+            $ref: '#/components/schemas/ApiKeyOut'
+          type: array
+          title: Keys
+      type: object
+      required:
+      - status
+      - keys
+      title: KeysGetResponse
+    LoginRequest:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+        password:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Password
+      type: object
+      required:
+      - email
+      - password
+      title: LoginRequest
+    LoginResponse:
+      properties:
+        access_token:
+          type: string
+          title: Access Token
+        token_type:
+          type: string
+          title: Token Type
+      type: object
+      required:
+      - access_token
+      - token_type
+      title: LoginResponse
+    MeResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        email:
+          type: string
+          title: Email
+        role:
+          type: string
+          title: Role
+        is_active:
+          type: boolean
+          title: Is Active
+        two_factor_enabled:
+          type: boolean
+          title: Two Factor Enabled
+        avatar_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Avatar Url
+      type: object
+      required:
+      - id
+      - email
+      - role
+      - is_active
+      - two_factor_enabled
+      - avatar_url
+      title: MeResponse
+    RegisterRequest:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+        password:
+          type: string
+          maxLength: 128
+          minLength: 8
+          title: Password
+      type: object
+      required:
+      - email
+      - password
+      title: RegisterRequest
+    RegisterResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        email:
+          type: string
+          title: Email
+      type: object
+      required:
+      - id
+      - email
+      title: RegisterResponse
+    SessionOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+        revoked_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Revoked At
+        last_used_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Used At
+        ip:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ip
+        user_agent:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: User Agent
+        device_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Device Id
+      type: object
+      required:
+      - id
+      - created_at
+      - expires_at
+      title: SessionOut
+    SessionRevokeResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        message:
+          type: string
+          title: Message
+      type: object
+      required:
+      - status
+      - message
+      title: SessionRevokeResponse
+    SessionsListResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        sessions:
+          items:
+            $ref: '#/components/schemas/SessionOut'
+          type: array
+          title: Sessions
+      type: object
+      required:
+      - status
+      - sessions
+      title: SessionsListResponse
+    TotpDisableRequest:
+      properties:
+        access_token:
+          type: string
+          title: Access Token
+        recovery_code:
+          type: string
+          title: Recovery Code
+      type: object
+      required:
+      - access_token
+      - recovery_code
+      title: TotpDisableRequest
+      description: Request for TOTP disable with authorized access token
+    TotpRecoverRequest:
+      properties:
+        refresh_token:
+          type: string
+          title: Refresh Token
+        recovery_code:
+          type: string
+          title: Recovery Code
+      type: object
+      required:
+      - refresh_token
+      - recovery_code
+      title: TotpRecoverRequest
+      description: Request for TOTP recovery with refresh token from login response and recovery code
+    TotpRecoverResponse:
+      properties:
+        access_token:
+          type: string
+          title: Access Token
+        token_type:
+          type: string
+          title: Token Type
+          default: bearer
+        totp_enabled:
+          type: boolean
+          title: Totp Enabled
+      type: object
+      required:
+      - access_token
+      - totp_enabled
+      title: TotpRecoverResponse
+      description: Response for TOTP recovery with authorized access token
+    TotpSetupRequest:
+      properties:
+        access_token:
+          type: string
+          title: Access Token
+      type: object
+      required:
+      - access_token
+      title: TotpSetupRequest
+      description: Request for TOTP setup for existing user with access token
+    TotpSetupResponse:
+      properties:
+        totp_url:
+          type: string
+          title: Totp Url
+        refresh_token:
+          type: string
+          title: Refresh Token
+        token_type:
+          type: string
+          title: Token Type
+          default: refresh
+        reserve_codes:
+          items:
+            type: string
+          type: array
+          title: Reserve Codes
+      type: object
+      required:
+      - totp_url
+      - refresh_token
+      - reserve_codes
+      title: TotpSetupResponse
+      description: Response for TOTP setup with URL to add to authenticator app
+    TotpVerifyRequest:
+      properties:
+        refresh_token:
+          type: string
+          title: Refresh Token
+        code:
+          type: string
+          title: Code
+      type: object
+      required:
+      - refresh_token
+      - code
+      title: TotpVerifyRequest
+      description: 'Request for totp verification after password authentication
+
+        with refresh token from login response and TOTP code from authenticator app'
+    TotpVerifyResponse:
+      properties:
+        access_token:
+          type: string
+          title: Access Token
+        token_type:
+          type: string
+          title: Token Type
+          default: bearer
+      type: object
+      required:
+      - access_token
+      title: TotpVerifyResponse
+      description: Response for TOTP verification with authorized access token
+    UserOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        email:
+          type: string
+          title: Email
+        role:
+          $ref: '#/components/schemas/UserRole'
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        last_login_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Login At
+        is_active:
+          type: boolean
+          title: Is Active
+        two_factor_enabled:
+          type: boolean
+          title: Two Factor Enabled
+        has_active_session:
+          type: boolean
+          title: Has Active Session
+        active_sessions_count:
+          type: integer
+          title: Active Sessions Count
+      type: object
+      required:
+      - id
+      - email
+      - role
+      - created_at
+      - last_login_at
+      - is_active
+      - two_factor_enabled
+      - has_active_session
+      - active_sessions_count
+      title: UserOut
+    UserRole:
+      type: string
+      enum:
+      - user
+      - admin
+      title: UserRole
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    ErrorBody:
+      type: object
+      required:
+      - code
+      - message
+      - requestId
+      properties:
+        code:
+          type: string
+          example: INVALID_CREDENTIALS
+        message:
+          type: string
+          example: Invalid email or password.
+        requestId:
+          type: string
+          format: uuid
+    ErrorResponse:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorBody'
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access JWT (или cookie `authicer_access` в браузере)
+    ApiKeySecret:
+      type: apiKey
+      in: header
+      name: X-Api-Key-Secret
+      description: Секрет API key (выдаётся один раз при создании ключа)
+    ApiKeyId:
+      type: apiKey
+      in: header
+      name: X-Api-Key-Id
+      description: UUID ключа (опционально, ускоряет поиск)
+servers:
+- url: https://authicer.waslab.top/api/v1
+  description: Production (waslab)
+- url: http://127.0.0.1:8000/api/v1
+  description: Local uvicorn
+x-service-root:
+  url: https://authicer.waslab.top/
+  health: /api/v1/health

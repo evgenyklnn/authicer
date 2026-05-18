@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.exceptions import AppError
+from app.core.oauth_state_store import consume_short_oauth_state, issue_short_oauth_state
 from app.core.oauth_providers import (
     OAUTH_PROVIDERS,
     TELEGRAM_JWKS_URL,
@@ -57,6 +58,10 @@ def oauth_state_jwt(provider: str, *, code_verifier: str | None = None) -> str:
 
 
 def read_oauth_state(state: str) -> tuple[str, str | None]:
+    """Resolve OAuth state: short Redis key (Telegram) or signed JWT (GitHub)."""
+    short = consume_short_oauth_state(state)
+    if short is not None:
+        return short[0], short[1]
     try:
         payload = jwt.decode(state, settings.jwt_secret_key, algorithms=["HS256"])
     except jwt.PyJWTError as e:
@@ -109,7 +114,7 @@ def build_authorize_redirect_url(provider_id: str) -> str:
     meta, client_id, _ = credentials(provider_id)
     if provider_id == "telegram":
         verifier = secrets.token_urlsafe(48)
-        state = oauth_state_jwt(provider_id, code_verifier=verifier)
+        state = issue_short_oauth_state(provider_id, code_verifier=verifier)
         params = {
             "client_id": client_id,
             "redirect_uri": settings.oauth_callback_url,

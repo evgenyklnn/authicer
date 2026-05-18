@@ -12,7 +12,6 @@ variables:
   SECRET_DETECTION_ENABLED: 'true'
   DOCKER_DRIVER: overlay2
   DOCKER_TLS_CERTDIR: "/certs"
-  IMAGE_TAG: $CI_COMMIT_TAG$CI_COMMIT_SHORT_SHA
 
 # Test stage
 sast:
@@ -34,6 +33,7 @@ build:backend:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
   script:
     - cd backend
+    - IMAGE_TAG=${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA}
     - docker build -t $CI_REGISTRY_IMAGE/backend:$IMAGE_TAG -t $CI_REGISTRY_IMAGE/backend:latest .
     - docker push $CI_REGISTRY_IMAGE/backend:$IMAGE_TAG
     - docker push $CI_REGISTRY_IMAGE/backend:latest
@@ -50,6 +50,7 @@ build:frontend:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
   script:
     - cd frontend
+    - IMAGE_TAG=${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA}
     - docker build -t $CI_REGISTRY_IMAGE/frontend:$IMAGE_TAG -t $CI_REGISTRY_IMAGE/frontend:latest .
     - docker push $CI_REGISTRY_IMAGE/frontend:$IMAGE_TAG
     - docker push $CI_REGISTRY_IMAGE/frontend:latest
@@ -77,13 +78,14 @@ release:archive:
     - echo "$SSH_PRIVATE_KEY_BASE64" | base64 -d > ~/.ssh/id_ed25519
     - chmod 600 ~/.ssh/id_ed25519
   script:
+    - DEPLOY_TAG=${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA}
     - scp -P $SSH_PORT docker-compose.yml docker-compose.prod.yml $DEPLOY_USER@$DEPLOY_HOST:/opt/authicer/
     - scp -P $SSH_PORT nginx/default.prod.conf $DEPLOY_USER@$DEPLOY_HOST:/opt/authicer/nginx/default.prod.conf
     - scp -P $SSH_PORT db/init.sql $DEPLOY_USER@$DEPLOY_HOST:/opt/authicer/db/init.sql
     - ssh $DEPLOY_USER@$DEPLOY_HOST -p $SSH_PORT "
         cd $DEPLOY_PATH &&
         echo $CI_DEPLOY_PASSWORD | docker login -u $CI_DEPLOY_USER --password-stdin $CI_REGISTRY &&
-        export IMAGE_TAG=$IMAGE_TAG &&
+        export IMAGE_TAG=$DEPLOY_TAG &&
         docker compose pull &&
         docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --force-recreate
       "

@@ -193,13 +193,16 @@ def exchange_telegram_id_token(
             "Telegram did not return an id_token.",
             502,
         )
+    audience: str | int | list[str | int] = client_id
+    if client_id.isdigit():
+        audience = [client_id, int(client_id)]
     try:
         signing_key = _telegram_jwks_client().get_signing_key_from_jwt(id_token)
         claims = jwt.decode(
             id_token,
             signing_key.key,
             algorithms=["RS256"],
-            audience=client_id,
+            audience=audience,
             issuer=TELEGRAM_OIDC_ISSUER,
             options={"require": ["exp", "sub"]},
         )

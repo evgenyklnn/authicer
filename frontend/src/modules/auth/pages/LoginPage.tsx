@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import FingerprintJS from "@fingerprintjs/fingerprintjs";
 import * as ed from "@noble/ed25519";
 import { login } from "@/shared/api/auth";
@@ -39,6 +39,7 @@ function bytesToBase64Url(bytes: Uint8Array): string {
 
 export function LoginPage() {
   const nav = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -46,6 +47,14 @@ export function LoginPage() {
   const [deviceSecret, setDeviceSecret] = useState("");
   const [devicePending, setDevicePending] = useState<PendingDeviceChallenge | null>(null);
   const [err, setErr] = useState<unknown>(null);
+
+  useEffect(() => {
+    const code = searchParams.get("oauth_error");
+    const message = searchParams.get("oauth_message");
+    if (!code || !message) return;
+    setErr(new Error(message));
+    setSearchParams({}, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();

@@ -80,13 +80,19 @@ ACCESS_COOKIE = "authicer_access"
 REFRESH_COOKIE = "authicer_refresh"
 
 
-def set_login_cookies(response, *, access_token: str, refresh_token: str) -> None:
+def set_login_cookies(
+    response,
+    *,
+    access_token: str,
+    refresh_token: str,
+    secure: bool = False,
+) -> None:
     response.set_cookie(
         key=ACCESS_COOKIE,
         value=access_token,
         httponly=True,
         samesite="lax",
-        secure=False,
+        secure=secure,
         path="/",
         max_age=settings.jwt_expire_minutes * 60,
     )
@@ -95,7 +101,7 @@ def set_login_cookies(response, *, access_token: str, refresh_token: str) -> Non
         value=refresh_token,
         httponly=True,
         samesite="lax",
-        secure=False,
+        secure=secure,
         path="/",
         max_age=60 * 60 * 24 * 30,
     )

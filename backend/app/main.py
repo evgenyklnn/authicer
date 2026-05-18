@@ -59,6 +59,12 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException) 
     return error_json(exc.status_code, code, detail, request_id)
 
 
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    request_id = getattr(request.state, "request_id", new_request_id())
+    return error_json(500, "SERVER_ERROR", "Internal server error.", request_id)
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     request_id = getattr(request.state, "request_id", new_request_id())

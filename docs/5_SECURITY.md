@@ -92,9 +92,9 @@ CSP ограничивает источники скриптов, стилей, 
 | `media-src` | `'self'` (`/media/cat-dance.mp4`) |
 | `connect-src` | `'self'` (`/api/*`), `https://api.ipify.org` |
 | `frame-src` | `https://www.openstreetmap.org` (карта в админке) |
-| `form-action` | `'self'`, `https://oauth.telegram.org`, `https://github.com` |
+| `form-action` | `'self'` (логин; OAuth — редирект с `/api/v1/auth/oauth/...`) |
 | `object-src` | `'none'` |
-| `upgrade-insecure-requests` | включён на HTTPS |
+| `upgrade-insecure-requests` | только при `$scheme=https` (не на локальном HTTP) |
 
 **Включение блокирующего CSP:**
 
@@ -106,6 +106,36 @@ CSP ограничивает источники скриптов, стилей, 
 Подробнее: `nginx/README.md`.
 
 > API (`/api/*`) отдаёт JSON; CSP на HTML-страницах задаётся nginx во frontend-контейнере.
+
+### CORS (Cross-Origin Resource Sharing)
+
+CORS нужен только когда **браузерный JavaScript** на **другом домене** вызывает API (например, виджет партнёра на `https://partner.example` → `https://authicer.waslab.top/api/v1/public/...`).
+
+| Сценарий | Нужен CORS? |
+|----------|-------------|
+| SPA Authicer через nginx (`/api` same-origin) | Нет |
+| `curl`, backend, мобильное приложение | Нет |
+| JS на внешнем сайте в браузере | Да |
+
+**Переменные `.env`:**
+
+| Переменная | По умолчанию | Описание |
+|------------|--------------|----------|
+| `CORS_ENABLED` | `false` | Включить CORS middleware |
+| `CORS_ALLOW_ORIGINS` | пусто | Список origin через запятую, без слэша в конце |
+| `CORS_ALLOW_CREDENTIALS` | `true` | Разрешить cookie / `Authorization` (нельзя с `*`) |
+
+**Пример для интеграции партнёра:**
+
+```env
+CORS_ENABLED=true
+CORS_ALLOW_ORIGINS=https://partner.example.com
+CORS_ALLOW_CREDENTIALS=true
+```
+
+Разрешённые заголовки: `Authorization`, `Content-Type`, `X-Api-Key`, `X-Api-Key-Secret`, `X-Api-Key-Id`. В ответе отдаётся `X-Request-Id`.
+
+После изменения `.env` перезапустите `authicer-backend`. В логах при старте: `cors_enabled origins=[...]`.
 
 ### Формат ошибок и трассировка
 

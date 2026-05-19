@@ -4,7 +4,7 @@
 |------|-----|
 | `default.prod.conf` | HTTPS production (`authicer.waslab.top`) |
 | `default.dev.conf` | Local Docker (HTTP :8080) |
-| `csp-policy.conf` | CSP string (`$authicer_csp`) |
+| `csp-policy.conf` | CSP: `$authicer_csp_core` + `$authicer_csp_https` (HTTPS only) |
 | `authicer-security-headers.inc` | Shared security headers (include in server + locations) |
 
 ## CSP rollout

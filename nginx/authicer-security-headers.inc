@@ -1,4 +1,4 @@
-# Included from server/location blocks. Requires $authicer_csp (see csp-policy.conf or map in default.*.conf).
+# Included from server/location blocks. Requires $authicer_csp_core + $authicer_csp_https (csp-policy.conf).
 # Toggle enforcement: comment Report-Only, uncomment Content-Security-Policy.
 
 add_header X-Frame-Options "SAMEORIGIN" always;
@@ -10,4 +10,4 @@ add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
 # add_header Content-Security-Policy-Report-Only $authicer_csp always;
 
 # After Report-Only is clean, swap the two CSP lines above (enforce blocks violations).
-add_header Content-Security-Policy $authicer_csp always;
+add_header Content-Security-Policy "$authicer_csp_core$authicer_csp_https" always;

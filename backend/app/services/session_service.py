@@ -80,19 +80,27 @@ ACCESS_COOKIE = "authicer_access"
 REFRESH_COOKIE = "authicer_refresh"
 
 
+def _cookie_secure() -> bool:
+    """Secure cookies on HTTPS prod (COOKIE_SECURE) or when OAuth callback is HTTPS."""
+    if settings.cookie_secure:
+        return True
+    return settings.oauth_callback_url.strip().lower().startswith("https://")
+
+
 def set_login_cookies(
     response,
     *,
     access_token: str,
     refresh_token: str,
-    secure: bool = False,
+    secure: bool | None = None,
 ) -> None:
+    use_secure = _cookie_secure() if secure is None else secure
     response.set_cookie(
         key=ACCESS_COOKIE,
         value=access_token,
         httponly=True,
         samesite="lax",
-        secure=secure,
+        secure=use_secure,
         path="/",
         max_age=settings.jwt_expire_minutes * 60,
     )
@@ -101,7 +109,7 @@ def set_login_cookies(
         value=refresh_token,
         httponly=True,
         samesite="lax",
-        secure=secure,
+        secure=use_secure,
         path="/",
         max_age=60 * 60 * 24 * 30,
     )
@@ -113,7 +121,7 @@ def set_access_cookie(response, *, access_token: str) -> None:
         value=access_token,
         httponly=True,
         samesite="lax",
-        secure=False,
+        secure=_cookie_secure(),
         path="/",
         max_age=settings.jwt_expire_minutes * 60,
     )

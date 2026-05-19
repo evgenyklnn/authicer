@@ -57,13 +57,43 @@
 - Аватар: whitelist MIME (`image/jpeg`, `image/png`, `image/webp`), лимит `AVATAR_MAX_BYTES`.
 - Ошибки `413` / `415` — единый JSON-формат (`PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`).
 
+### Same-Origin Policy (SOP)
+
+**SOP нельзя «включить» в `.env`** — это встроенное правило браузера: скрипт с origin A по умолчанию **не читает** данные origin B (другой схема/хост/порт). Отдельного заголовка `Same-Origin-Policy` не существует.
+
+В Authicer SOP усиливается **архитектурой** и связанными механизмами:
+
+| Механизм | Где | Что даёт |
+|----------|-----|----------|
+| Same-origin API | nginx: SPA и `/api` на одном host | `fetch('/api/...')` — same-origin, CORS не нужен |
+| Cookie `SameSite=Lax` | `session_service.py` | Cookie не уходит на cross-site POST с чужих сайтов |
+| `HttpOnly` + `Secure` | cookies сессии | JS не читает токен; по HTTPS только при `COOKIE_SECURE=true` или HTTPS OAuth callback |
+| CSP `script-src 'self'` | nginx | Чужие скрипты не выполняются на странице |
+| `frame-ancestors 'self'` / `X-Frame-Options` | nginx | Страницу нельзя встроить в iframe на evil.com |
+| `Cross-Origin-Opener-Policy: same-origin` | nginx | Окно изолировано от `window.opener` на чужих origin |
+| **CORS** (опционально) | backend | **Ослабление** SOP только для явно перечисленных partner origin |
+
+**Origin** в Authicer: `http://127.0.0.1` (dev) или `https://authicer.waslab.top` (prod) — и страница, и `/api` под ним.
+
+**Production `.env`:**
+
+```env
+COOKIE_SECURE=true
+CORS_ENABLED=false
+```
+
+CORS включайте только если партнёрский сайт в браузере вызывает ваш API.
+
+**Проверка SOP (cookies):** DevTools → Application → Cookies → `authicer_access`: `SameSite=Lax`, `HttpOnly`, на HTTPS — `Secure`.
+
 ### Транспорт и HTTP-заголовки (Nginx)
 
 - `Strict-Transport-Security` (production HTTPS)
 - `X-Frame-Options: SAMEORIGIN` (дублирует `frame-ancestors` в CSP)
+- `Cross-Origin-Opener-Policy: same-origin` (изоляция `window.opener`)
 - `X-Content-Type-Options: nosniff`
 - `Referrer-Policy: strict-origin-when-cross-origin`
-- `Permissions-Policy` — отключены geolocation, microphone, camera
+- `Permissions-Policy` — отключена geolocation
 - Проксирование `X-Forwarded-For` / `X-Real-IP` для корректного IP в сессиях и rate limit
 
 ### Content Security Policy (CSP)

@@ -17,3 +17,5 @@ services:
       - "80:8080"
     volumes:
       - ./nginx/default.dev.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/csp-policy.conf:/etc/nginx/conf.d/csp-policy.conf:ro
+      - ./nginx/authicer-security-headers.inc:/etc/nginx/authicer-security-headers.inc:ro

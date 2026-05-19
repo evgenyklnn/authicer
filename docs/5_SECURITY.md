@@ -59,13 +59,53 @@
 
 ### Транспорт и HTTP-заголовки (Nginx)
 
-- `X-Frame-Options: SAMEORIGIN`
+- `Strict-Transport-Security` (production HTTPS)
+- `X-Frame-Options: SAMEORIGIN` (дублирует `frame-ancestors` в CSP)
 - `X-Content-Type-Options: nosniff`
-- `X-XSS-Protection: 1; mode=block`
 - `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy` — отключены geolocation, microphone, camera
 - Проксирование `X-Forwarded-For` / `X-Real-IP` для корректного IP в сессиях и rate limit
 
-> TLS в compose закомментирован (`443`); для production необходимо включить HTTPS на reverse proxy.
+### Content Security Policy (CSP)
+
+CSP ограничивает источники скриптов, стилей, `fetch`, iframe и снижает ущерб от XSS.
+
+**Файлы конфигурации:**
+
+| Файл | Назначение |
+|------|------------|
+| `nginx/csp-policy.conf` | директива `map` → переменная `$authicer_csp` |
+| `nginx/authicer-security-headers.inc` | заголовки, включая CSP |
+| `nginx/default.prod.conf` / `default.dev.conf` | `include` snippet в server и в `location` с `Cache-Control` |
+
+**Текущий режим:** `Content-Security-Policy-Report-Only` — нарушения видны в DevTools → Console, страница не блокируется.
+
+**Разрешённые источники (prod):**
+
+| Директива | Значения |
+|-----------|----------|
+| `default-src` | `'self'` |
+| `script-src` | `'self'` (бандлы Vite из `/assets/`) |
+| `style-src` | `'self'`, `https://fonts.googleapis.com` |
+| `font-src` | `'self'`, `https://fonts.gstatic.com`, `data:` |
+| `img-src` | `'self'`, `data:`, `blob:` (превью аватара) |
+| `media-src` | `'self'` (`/media/cat-dance.mp4`) |
+| `connect-src` | `'self'` (`/api/*`), `https://api.ipify.org` |
+| `frame-src` | `https://www.openstreetmap.org` (карта в админке) |
+| `form-action` | `'self'`, `https://oauth.telegram.org`, `https://github.com` |
+| `object-src` | `'none'` |
+| `upgrade-insecure-requests` | включён на HTTPS |
+
+**Включение блокирующего CSP:**
+
+1. Открыть сайт, пройти login, OAuth, settings, admin (`/flvby`).
+2. Убедиться, что в консоли нет CSP violations.
+3. В `nginx/authicer-security-headers.inc` закомментировать `Content-Security-Policy-Report-Only`, раскомментировать `Content-Security-Policy`.
+4. Перезапустить frontend: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d frontend`.
+
+Подробнее: `nginx/README.md`.
+
+> API (`/api/*`) отдаёт JSON; CSP на HTML-страницах задаётся nginx во frontend-контейнере.
 
 ### Формат ошибок и трассировка
 
@@ -98,7 +138,7 @@
 
 ### Рекомендации для production
 
-1. Включить HTTPS и HSTS на внешнем балансировщике.
+1. HTTPS и HSTS включены в `nginx/default.prod.conf`; после проверки Report-Only — включить enforcing CSP.
 2. Ограничить доступ к порту `8000` backend (оставить только Nginx :443/:80).
 3. Регулярно обновлять образы `postgres`, `redis`, `python`, `nginx`.
 4. Настроить централизованный сбор логов по `X-Request-Id`.

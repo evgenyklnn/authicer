@@ -1,10 +1,18 @@
 from datetime import datetime
 from uuid import UUID
+from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
-
 from app.models.user import UserRole
 
+class AdminApiKeyOut(BaseModel):
+    id: str
+    name: str
+    key: str
+    created_at: str
+    last_used_at: Optional[str]
+    is_active: bool
+    email: str
 
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -77,3 +85,10 @@ class AdminIncidentOut(BaseModel):
 
 class AdminIncidentsResponse(BaseModel):
     incidents: list[AdminIncidentOut]
+
+class AdminApiKeysResponse(BaseModel):
+    api_keys: list[AdminApiKeyOut]
+
+class AdminApiKeyDeleteResponse(BaseModel):
+    status: str
+    message: str

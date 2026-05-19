@@ -10,7 +10,11 @@ from app.schemas.admin import (
     AdminUserDeleteResponse,
     AdminUserGetResponse,
     AdminUserSessionsRevokeResponse,
+    AdminApiKeyDeleteResponse,
+    AdminApiKeysResponse,
+    AdminApiKeyOut,
 )
+
 from app.services.admin_service import (
     admin_ban_user,
     admin_change_right_user,
@@ -19,6 +23,8 @@ from app.services.admin_service import (
     admin_get_ip_locations,
     admin_get_users,
     admin_revoke_user_sessions,
+    admin_delete_api_key,
+    admin_get_api_keys,
 )
 
 router = APIRouter(dependencies=[Depends(require_role(UserRole.admin))])
@@ -94,3 +100,15 @@ def get_admin_incidents(
         limit=limit,
     )
     return AdminIncidentsResponse(incidents=incidents)
+
+@router.get("/api-keys", response_model=AdminApiKeysResponse, status_code=200)
+def get_api_keys(db: DbSession) -> AdminApiKeysResponse:
+    """List all API keys registered in the system."""
+    keys = admin_get_api_keys(db=db)
+    return AdminApiKeysResponse(api_keys=keys)
+
+@router.delete("/api-keys/{key_id}", response_model=AdminApiKeyDeleteResponse, status_code=200)
+def delete_api_key(key_id: str, db: DbSession) -> AdminApiKeyDeleteResponse:
+    """Delete (revoke) an API key by its ID."""
+    admin_delete_api_key(db=db, key_id=key_id)
+    return AdminApiKeyDeleteResponse(status="success", message="API key deleted successfully")

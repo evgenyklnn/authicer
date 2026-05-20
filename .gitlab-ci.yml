@@ -7,11 +7,10 @@ stages:
 include:
   - template: Security/SAST.gitlab-ci.yml
   - template: Security/Secret-Detection.gitlab-ci.yml
+  - template: Security/Container-Scanning.gitlab-ci.yml
 
 variables:
-  SECRET_DETECTION_ENABLED: 'true'
-  DOCKER_DRIVER: overlay2
-  DOCKER_TLS_CERTDIR: "/certs"
+  CS_SEVERITY_THRESHOLD: "HIGH"
 
 # Test stage
 sast:
@@ -19,6 +18,10 @@ sast:
 
 secret_detection:
   stage: test
+
+container_scanning:
+  stage: test
+
 
 # Build stage
 build:backend:
@@ -61,6 +64,7 @@ build:frontend:
     - docker push $CI_REGISTRY_IMAGE/frontend:$IMAGE_TAG
     - docker push $CI_REGISTRY_IMAGE/frontend:latest
 
+
 # Release stage
 release:archive:
   stage: release
@@ -73,6 +77,8 @@ release:archive:
     tag_name: '$CI_COMMIT_TAG'
     description: '$CI_COMMIT_TAG'
 
+
+# Deploy stage
 .deploy_template:
   stage: deploy
   image: alpine:latest

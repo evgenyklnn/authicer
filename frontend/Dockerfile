@@ -13,7 +13,7 @@ COPY ./ ./
 RUN npm run build
 
 # Stage 2: Serve with Nginx
-FROM nginxinc/nginx-unprivileged:alpine-slim
+FROM nginxinc/nginx-unprivileged:1.30-alpine-slim
 
 COPY --from=frontend-builder /app/dist /usr/share/nginx/html
 

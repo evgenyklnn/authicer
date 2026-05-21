@@ -11,24 +11,19 @@ include:
   - template: Security/Dependency-Scanning.gitlab-ci.yml
   - template: Security/Container-Scanning.gitlab-ci.yml
 
-# Test stage
-.test_template:
-  stage: test
-  variables:
-    ENABLE_MR_PIPELINES: true
-  # rules:
-  #   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-  #   - if: $CI_COMMIT_BRANCH == "main"
-  #   - if: $CI_COMMIT_TAG
+variables:
+  SECRET_DETECTION_ENABLED: 'true'
+  ENABLE_MR_PIPELINES: 'true'
 
+# Test stage
 sast:
-  extends: .test_template
+  stage: test
 
 secret_detection:
-  extends: .test_template
+  stage: test
 
 dependency_scanning:
-  extends: .test_template
+  stage: test
 
 
 # Build stage
@@ -74,8 +69,9 @@ container_scanning:backend:
     - if: $CI_COMMIT_BRANCH == "main"
     - if: $CI_COMMIT_TAG
   variables:
-    CS_IMAGE: $CI_REGISTRY_IMAGE/backend:${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA}
+    CS_IMAGE: $CI_REGISTRY_IMAGE/backend:latest
     CS_DOCKERFILE_PATH: backend/Dockerfile
+    GIT_STRATEGY: fetch
 
 container_scanning:frontend:
   extends: container_scanning
@@ -84,8 +80,9 @@ container_scanning:frontend:
     - if: $CI_COMMIT_BRANCH == "main"
     - if: $CI_COMMIT_TAG
   variables:
-    CS_IMAGE: $CI_REGISTRY_IMAGE/frontend:${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA}
+    CS_IMAGE: $CI_REGISTRY_IMAGE/frontend:latest
     CS_DOCKERFILE_PATH: frontend/Dockerfile
+    GIT_STRATEGY: fetch
 
 
 # Release stage

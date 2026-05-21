@@ -1,3 +1,13 @@
+export type AdminApiKeyOut = {
+  id: string;
+  name: string;
+  key: string;
+  created_at: string;
+  last_used_at: string | null;
+  is_active: boolean;
+  email: string;
+}
+
 export type LoginResponse = {
   access_token: string;
   token_type: string;

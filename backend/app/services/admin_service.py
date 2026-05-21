@@ -5,13 +5,15 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError
+from app.core.config import settings
 from app.models.incident import IncidentRecord
 from app.models.session import UserSession
 from app.models.user import User, UserRole
 from app.schemas.admin import AdminIncidentOut, AdminIpLocationOut, UserOut
 from app.services.ip_service import ensure_ip_coordinates, get_all_ip_records
 from app.services.notify_service import IncidentType, NotificationType, get_incidents, notify
-
+from app.models.key import ApiKey
+from app.schemas.admin import AdminApiKeyOut
 
 def admin_ban_user(
     db: Session,
@@ -212,7 +214,6 @@ def admin_get_ip_locations(db: Session) -> list[AdminIpLocationOut]:
 
     return locations
 
-
 def admin_get_incidents(
     db: Session,
     *,
@@ -250,3 +251,38 @@ def admin_get_incidents(
         )
         for incident in incidents
     ]
+
+def admin_get_api_keys(db: Session) -> list[AdminApiKeyOut]:
+    results = (
+        db.query(ApiKey, User.email)
+        .join(User, ApiKey.user_id == User.id)
+        .filter(ApiKey.id != settings.spa_client_api_key_id)
+        .order_by(ApiKey.created_at.desc())
+        .all()
+    )
+    
+    return [
+        AdminApiKeyOut(
+            id=str(key.id),
+            name=key.name,
+            key=key.name[:4] + "****" + key.name[-4:],
+            created_at=key.created_at.isoformat() if key.created_at else None,
+            last_used_at=key.last_used_at.isoformat() if key.last_used_at else None,
+            is_active=(key.revoked_at is None),
+            email=email,
+        )
+        for key, email in results
+    ]
+
+def admin_delete_api_key(db: Session, key_id: str) -> None:
+    try:
+        key_uuid = UUID(key_id)
+    except ValueError as e:
+        raise AppError("INVALID_KEY_ID", "Invalid API key ID format.", 400) from e
+
+    api_key = db.query(ApiKey).filter(ApiKey.id == key_uuid).first()
+    if not api_key:
+        raise AppError("API_KEY_NOT_FOUND", "API key not found.", 404)
+
+    db.delete(api_key)
+    db.commit()

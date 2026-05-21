@@ -24,10 +24,8 @@ container_scanning:
 container_scanning:backend:
   extends: container_scanning
   rules:
-    - when: on_success
-  only:
-    - main
-    - tags
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_TAG
   variables:
     CS_IMAGE: $CI_REGISTRY_IMAGE/backend:${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA}
     CS_DOCKERFILE_PATH: ./backend/Dockerfile
@@ -35,10 +33,8 @@ container_scanning:backend:
 container_scanning:frontend:
   extends: container_scanning
   rules:
-    - when: on_success
-  only:
-    - main
-    - tags
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_TAG
   variables:
     CS_IMAGE: $CI_REGISTRY_IMAGE/frontend:${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA}
     CS_DOCKERFILE_PATH: ./frontend/Dockerfile

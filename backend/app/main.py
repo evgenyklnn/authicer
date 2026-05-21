@@ -87,7 +87,6 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         message = "Validation error"
     return error_json(400, "VALIDATION_ERROR", message, request_id)
 
-
 @app.get("/")
 def root() -> dict[str, str]:
     return {"service": "authicer", "api": API_PREFIX, "openapi": "docs/api/swagger.yaml"}

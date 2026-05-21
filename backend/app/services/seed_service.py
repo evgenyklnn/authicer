@@ -102,6 +102,7 @@ def seed_api_key(db: Session) -> None:
             key_id,
         )
         logger.info("seed_api_key_created: %s (id=%s)", name, key_id)
+        print(f"Seeded API key: {name} (id={key_id})")
     except IntegrityError:
         db.rollback()
         logger.info("seed_api_key_skipped: key already exists")

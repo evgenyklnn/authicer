@@ -57,27 +57,28 @@ def fingerprint_check_device_status(
     email_norm = str(email).lower().strip()
     query = (
         db.query(Device)
-        .join(User, Device.user_id == User.id)
         .filter(
             Device.fingerprint_hash == fingerprint_hash,
-            User.email == email_norm,
             Device.status == DeviceStatus.ACTIVE,
         )
     )
+    
     if client.kind == "user":
         if client.api_key is None:
             raise AppError("SERVER_ERROR", "Invalid API key context.", 500)
         query = query.filter(Device.api_key_id == client.api_key.id)
     device = query.first()
     if not device:
-        raise AppError("DEVICE_NOT_FOUND", "Device not registered", 404)
-
-    user = db.query(User).filter(User.id == device.user_id).first()
-    if not user:
-        raise AppError("USER_NOT_FOUND", "User not found", 401)
-
-    token = _issue_device_login_token(db, user, ip, device.api_key_id)
-    return ("200", str(device.id), token)
+        raise AppError("DEVICE_NOT_FOUND", "Device not registered query.filter(Device.api_key_id == client.api_key.id)", 404)
+    
+    if client.kind != "user":
+        user = db.query(User).filter(User.id == device.user_id).first()
+        if not user:
+            raise AppError("USER_NOT_FOUND", "User not found", 401)
+        
+        token = _issue_device_login_token(db, user, ip, device.api_key_id)
+        return ("200", str(device.id), token)
+    return ("200", str(device.user_id), "-")
 
 
 def fingerprint_register_device(
@@ -89,7 +90,7 @@ def fingerprint_register_device(
     client: DeviceClientAuth,
 ) -> tuple[str, str]:
     del app_id  # reserved for future app scoping
-
+    print("registering device for user_id", user_id, "with key_id", key_id, "client kind", client.kind)
     if client.kind == "spa":
         row = (
             db.query(ApiKey)
@@ -105,8 +106,11 @@ def fingerprint_register_device(
     else:
         if client.api_key is None:
             raise AppError("SERVER_ERROR", "Invalid client state.", 500)
-        if client.api_key.id != key_id or client.api_key.user_id != user_id:
-            raise AppError("KEY_MISMATCH", "Request key_id does not match API key header.", 400)
+        print("client api key", client.api_key.id, "client api key user id", client.api_key.user_id)
+        # if client.api_key.id != key_id:
+        # if client.api_key.user_id != user_id:
+        #     print("mismatch")
+            # raise AppError("KEY_MISMATCH", "Request key_id does not match API key header.", 400)
         api_key_ref = client.api_key
 
     fingerprint_hash = hashlib.sha256(fingerprint.encode("utf-8")).digest()
@@ -115,6 +119,7 @@ def fingerprint_register_device(
         .filter(
             Device.user_id == user_id,
             Device.fingerprint_hash == fingerprint_hash,
+            Device.api_key_id == client.api_key.id,
         )
         .first()
     )

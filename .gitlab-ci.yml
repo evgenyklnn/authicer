@@ -86,7 +86,7 @@ release:archive:
   script:
     - DEPLOY_TAG=${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA}
     - scp -P $SSH_PORT docker-compose.yml docker-compose.prod.yml $DEPLOY_USER@$DEPLOY_HOST:/opt/authicer/
-    - scp -P $SSH_PORT nginx/default.prod.conf nginx/csp-policy.conf nginx/authicer-security-headers.inc $DEPLOY_USER@$DEPLOY_HOST:/opt/authicer/nginx/
+    - scp -P $SSH_PORT nginx/default.prod.conf nginx/csp-policy.conf $DEPLOY_USER@$DEPLOY_HOST:/opt/authicer/nginx/
     - scp -P $SSH_PORT db/init.sql $DEPLOY_USER@$DEPLOY_HOST:/opt/authicer/db/init.sql
     - ssh $DEPLOY_USER@$DEPLOY_HOST -p $SSH_PORT "
         cd $DEPLOY_PATH &&

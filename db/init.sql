@@ -58,11 +58,10 @@ CREATE TABLE devices (
     pending_expires_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     last_used TIMESTAMPTZ,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (api_key_id) REFERENCES api_keys(id) ON DELETE CASCADE
 );
 
-CREATE INDEX ix_devices_user_id ON devices(user_id);
+-- CREATE INDEX ix_devices_user_id ON devices(user_id);
 CREATE INDEX ix_devices_api_key_id ON devices(api_key_id);
 CREATE INDEX ix_devices_status ON devices(status);
 CREATE INDEX ix_devices_pending_expires_at ON devices(pending_expires_at);

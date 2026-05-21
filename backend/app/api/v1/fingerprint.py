@@ -52,17 +52,16 @@ def fingerprint_device_challenge(
     client: DeviceSpaOrUserAuth,
 ) -> FingerprintChallengeResponse:
     """Device login with fingerprint/email, authenticated by X-Api-Key."""
-    status, device_id, token = fingerprint_check_device_status(
+    status, id, token = fingerprint_check_device_status(
         db,
         body.email,
         body.fingerprint,
         body.ip_address,
         client,
     )
-    if status == "200" and token:
+    if status == "200" and token and client.kind != "user":
         token = _session_from_provisional_token(db, request, response, token, body.ip_address)
-    return FingerprintChallengeResponse(status=status, device_id=device_id, token=token, challenge=None)
-
+    return FingerprintChallengeResponse(status=status, device_id=id, token=token, challenge=None)
 
 @router.post("/device-register", response_model=FingerprintRegisterResponse)
 def fingerprint_device_register(

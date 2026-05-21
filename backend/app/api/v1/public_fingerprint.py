@@ -27,7 +27,6 @@ from app.services.session_service import create_login_session_and_tokens, set_lo
 
 router = APIRouter()
 
-
 def get_ip(request: Request) -> str:
     forwarded = request.headers.get("X-Forwarded-For")
     if forwarded:

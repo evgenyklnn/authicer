@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.v1.router import api_v1_router
+from app.core.cors import configure_cors
 from app.core.http.errors import error_json
 from app.core.http.rate_limit import close_rate_limit_client
 from app.core.http.request_id import new_request_id
@@ -26,6 +27,8 @@ app = FastAPI(
 )
 app.include_router(api_v1_router, prefix=API_PREFIX)
 app.add_middleware(RequestContextMiddleware)
+# Outermost: handles OPTIONS preflight before rate-limit / routing.
+configure_cors(app)
 
 
 @app.on_event("startup")

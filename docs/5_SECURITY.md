@@ -57,15 +57,115 @@
 - Аватар: whitelist MIME (`image/jpeg`, `image/png`, `image/webp`), лимит `AVATAR_MAX_BYTES`.
 - Ошибки `413` / `415` — единый JSON-формат (`PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`).
 
+### Same-Origin Policy (SOP)
+
+**SOP нельзя «включить» в `.env`** — это встроенное правило браузера: скрипт с origin A по умолчанию **не читает** данные origin B (другой схема/хост/порт). Отдельного заголовка `Same-Origin-Policy` не существует.
+
+В Authicer SOP усиливается **архитектурой** и связанными механизмами:
+
+| Механизм | Где | Что даёт |
+|----------|-----|----------|
+| Same-origin API | nginx: SPA и `/api` на одном host | `fetch('/api/...')` — same-origin, CORS не нужен |
+| Cookie `SameSite=Lax` | `session_service.py` | Cookie не уходит на cross-site POST с чужих сайтов |
+| `HttpOnly` + `Secure` | cookies сессии | JS не читает токен; по HTTPS только при `COOKIE_SECURE=true` или HTTPS OAuth callback |
+| CSP `script-src 'self'` | nginx | Чужие скрипты не выполняются на странице |
+| `frame-ancestors 'self'` / `X-Frame-Options` | nginx | Страницу нельзя встроить в iframe на evil.com |
+| `Cross-Origin-Opener-Policy: same-origin` | nginx | Окно изолировано от `window.opener` на чужих origin |
+| **CORS** (опционально) | backend | **Ослабление** SOP только для явно перечисленных partner origin |
+
+**Origin** в Authicer: `http://127.0.0.1` (dev) или `https://authicer.waslab.top` (prod) — и страница, и `/api` под ним.
+
+**Production `.env`:**
+
+```env
+COOKIE_SECURE=true
+CORS_ENABLED=false
+```
+
+CORS включайте только если партнёрский сайт в браузере вызывает ваш API.
+
+**Проверка SOP (cookies):** DevTools → Application → Cookies → `authicer_access`: `SameSite=Lax`, `HttpOnly`, на HTTPS — `Secure`.
+
 ### Транспорт и HTTP-заголовки (Nginx)
 
-- `X-Frame-Options: SAMEORIGIN`
+- `Strict-Transport-Security` (production HTTPS)
+- `X-Frame-Options: SAMEORIGIN` (дублирует `frame-ancestors` в CSP)
+- `Cross-Origin-Opener-Policy: same-origin` (изоляция `window.opener`)
 - `X-Content-Type-Options: nosniff`
-- `X-XSS-Protection: 1; mode=block`
 - `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy` — отключена geolocation
 - Проксирование `X-Forwarded-For` / `X-Real-IP` для корректного IP в сессиях и rate limit
 
-> TLS в compose закомментирован (`443`); для production необходимо включить HTTPS на reverse proxy.
+### Content Security Policy (CSP)
+
+CSP ограничивает источники скриптов, стилей, `fetch`, iframe и снижает ущерб от XSS.
+
+**Файлы конфигурации:**
+
+| Файл | Назначение |
+|------|------------|
+| `nginx/csp-policy.conf` | директива `map` → переменная `$authicer_csp` |
+| `nginx/authicer-security-headers.inc` | заголовки, включая CSP |
+| `nginx/default.prod.conf` / `default.dev.conf` | `include` snippet в server и в `location` с `Cache-Control` |
+
+**Текущий режим:** `Content-Security-Policy-Report-Only` — нарушения видны в DevTools → Console, страница не блокируется.
+
+**Разрешённые источники (prod):**
+
+| Директива | Значения |
+|-----------|----------|
+| `default-src` | `'self'` |
+| `script-src` | `'self'` (бандлы Vite из `/assets/`) |
+| `style-src` | `'self'`, `https://fonts.googleapis.com` |
+| `font-src` | `'self'`, `https://fonts.gstatic.com`, `data:` |
+| `img-src` | `'self'`, `data:`, `blob:` (превью аватара) |
+| `media-src` | `'self'` (`/media/cat-dance.mp4`) |
+| `connect-src` | `'self'` (`/api/*`), `https://api.ipify.org` |
+| `frame-src` | `https://www.openstreetmap.org` (карта в админке) |
+| `form-action` | `'self'` (логин; OAuth — редирект с `/api/v1/auth/oauth/...`) |
+| `object-src` | `'none'` |
+| `upgrade-insecure-requests` | только при `$scheme=https` (не на локальном HTTP) |
+
+**Включение блокирующего CSP:**
+
+1. Открыть сайт, пройти login, OAuth, settings, admin (`/flvby`).
+2. Убедиться, что в консоли нет CSP violations.
+3. В `nginx/authicer-security-headers.inc` закомментировать `Content-Security-Policy-Report-Only`, раскомментировать `Content-Security-Policy`.
+4. Перезапустить frontend: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d frontend`.
+
+Подробнее: `nginx/README.md`.
+
+> API (`/api/*`) отдаёт JSON; CSP на HTML-страницах задаётся nginx во frontend-контейнере.
+
+### CORS (Cross-Origin Resource Sharing)
+
+CORS нужен только когда **браузерный JavaScript** на **другом домене** вызывает API (например, виджет партнёра на `https://partner.example` → `https://authicer.waslab.top/api/v1/public/...`).
+
+| Сценарий | Нужен CORS? |
+|----------|-------------|
+| SPA Authicer через nginx (`/api` same-origin) | Нет |
+| `curl`, backend, мобильное приложение | Нет |
+| JS на внешнем сайте в браузере | Да |
+
+**Переменные `.env`:**
+
+| Переменная | По умолчанию | Описание |
+|------------|--------------|----------|
+| `CORS_ENABLED` | `false` | Включить CORS middleware |
+| `CORS_ALLOW_ORIGINS` | пусто | Список origin через запятую, без слэша в конце |
+| `CORS_ALLOW_CREDENTIALS` | `true` | Разрешить cookie / `Authorization` (нельзя с `*`) |
+
+**Пример для интеграции партнёра:**
+
+```env
+CORS_ENABLED=true
+CORS_ALLOW_ORIGINS=https://partner.example.com
+CORS_ALLOW_CREDENTIALS=true
+```
+
+Разрешённые заголовки: `Authorization`, `Content-Type`, `X-Api-Key`, `X-Api-Key-Secret`, `X-Api-Key-Id`. В ответе отдаётся `X-Request-Id`.
+
+После изменения `.env` перезапустите `authicer-backend`. В логах при старте: `cors_enabled origins=[...]`.
 
 ### Формат ошибок и трассировка
 
@@ -98,7 +198,7 @@
 
 ### Рекомендации для production
 
-1. Включить HTTPS и HSTS на внешнем балансировщике.
+1. HTTPS и HSTS включены в `nginx/default.prod.conf`; после проверки Report-Only — включить enforcing CSP.
 2. Ограничить доступ к порту `8000` backend (оставить только Nginx :443/:80).
 3. Регулярно обновлять образы `postgres`, `redis`, `python`, `nginx`.
 4. Настроить централизованный сбор логов по `X-Request-Id`.

@@ -43,5 +43,13 @@ class Settings(BaseSettings):
     spa_client_api_key_id: str = ""
     ip_lookup_base_url: str = "https://ipwho.is/"
     ip_lookup_timeout_seconds: float = 5.0
-    
+
+    # Session cookies: Secure flag on HTTPS (production). SameSite=Lax is set in code.
+    cookie_secure: bool = False
+
+    # CORS: browser access from other sites (not needed for same-origin SPA via nginx).
+    cors_enabled: bool = False
+    cors_allow_origins: str = ""
+    cors_allow_credentials: bool = True
+
 settings = Settings()

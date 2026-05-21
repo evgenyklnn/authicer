@@ -1,78 +1,128 @@
 stages:
   - test
   - build
+  - scan
   - release
   - deploy
 
 include:
   - template: Security/SAST.gitlab-ci.yml
   - template: Security/Secret-Detection.gitlab-ci.yml
-
-variables:
-  SECRET_DETECTION_ENABLED: 'true'
-  DOCKER_DRIVER: overlay2
-  DOCKER_TLS_CERTDIR: "/certs"
+  - template: Security/Dependency-Scanning.gitlab-ci.yml
+  - template: Security/Container-Scanning.gitlab-ci.yml
 
 # Test stage
 sast:
   stage: test
+  variables:
+    ENABLE_MR_PIPELINES: 'true'
 
 secret_detection:
   stage: test
+  variables:
+    SECRET_DETECTION_ENABLED: 'true'
+    ENABLE_MR_PIPELINES: 'true'
+
+sonarqube:
+  stage: test
+  
+  image: 
+    name: sonarsource/sonar-scanner-cli:11
+    entrypoint: [""]
+
+  variables:
+    SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"  # Defines the location of the analysis task cache
+    GIT_DEPTH: "0"  # Tells git to fetch all the branches of the project, required by the analysis task
+  
+  cache:
+    policy: pull-push
+    key: "sonar-cache-$CI_COMMIT_REF_SLUG"
+    paths:
+      - "${SONAR_USER_HOME}/cache"
+      - sonar-scanner/
+      
+  script: 
+    - sonar-scanner -Dsonar.host.url="${SONAR_HOST_URL}"
+  allow_failure: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
+    - if: $CI_COMMIT_BRANCH == 'main'
+    - if: $CI_COMMIT_TAG
+
 
 # Build stage
-build:backend:
+.build_template:
   stage: build
   image: docker:latest
   services:
     - docker:dind
-  only:
-    - main
-    - tags
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_TAG
   before_script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
   script:
-    - cd backend
+    - cd $IMAGE_NAME
     - IMAGE_TAG=${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA}
-    - docker build -t $CI_REGISTRY_IMAGE/backend:$IMAGE_TAG -t $CI_REGISTRY_IMAGE/backend:latest .
-    - docker push $CI_REGISTRY_IMAGE/backend:$IMAGE_TAG
-    - docker push $CI_REGISTRY_IMAGE/backend:latest
+    - docker build -t $CI_REGISTRY_IMAGE/$IMAGE_NAME:$IMAGE_TAG -t $CI_REGISTRY_IMAGE/$IMAGE_NAME:latest .
+    - docker push $CI_REGISTRY_IMAGE/$IMAGE_NAME:$IMAGE_TAG
+    - docker push $CI_REGISTRY_IMAGE/$IMAGE_NAME:latest
+
+build:backend:
+  extends: .build_template
+  variables:
+    IMAGE_NAME: backend
 
 build:frontend:
-  stage: build
-  image: docker:latest
-  services:
-    - docker:dind
-  only:
-    - main
-    - tags
-  before_script:
-    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
-  script:
-    - cd frontend
-    - IMAGE_TAG=${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA}
-    - |
-      docker build \
-        --build-arg VITE_SPA_CLIENT_API_KEY="${SPA_CLIENT_API_KEY}" \
-        --build-arg VITE_SPA_DEVICE_KEY_ID="${SPA_DEVICE_KEY_ID}" \
-        -t $CI_REGISTRY_IMAGE/frontend:$IMAGE_TAG \
-        -t $CI_REGISTRY_IMAGE/frontend:latest \
-        .
-    - docker push $CI_REGISTRY_IMAGE/frontend:$IMAGE_TAG
-    - docker push $CI_REGISTRY_IMAGE/frontend:latest
+  extends: .build_template
+  variables:
+    IMAGE_NAME: frontend
+
+
+# Scan stage (scan built container images)
+container_scanning:
+  stage: scan
+  rules:
+    - when: never
+
+container_scanning:backend:
+  extends: container_scanning
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_TAG
+  variables:
+    CS_IMAGE: $CI_REGISTRY_IMAGE/backend:latest
+    CS_DOCKERFILE_PATH: backend/Dockerfile
+    GIT_STRATEGY: fetch
+
+container_scanning:frontend:
+  extends: container_scanning
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_TAG
+  variables:
+    CS_IMAGE: $CI_REGISTRY_IMAGE/frontend:latest
+    CS_DOCKERFILE_PATH: frontend/Dockerfile
+    GIT_STRATEGY: fetch
+
 
 # Release stage
 release:archive:
   stage: release
   image: registry.gitlab.com/gitlab-org/cli:latest
-  only:
-    - tags
+  rules:
+    - if: $CI_COMMIT_TAG
   script:
     - echo "Running the release job."
   release:
     tag_name: '$CI_COMMIT_TAG'
     description: '$CI_COMMIT_TAG'
 
+
+# Deploy stage
 .deploy_template:
   stage: deploy
   image: alpine:latest
@@ -101,10 +151,13 @@ release:archive:
 
 deploy:production:
   extends: .deploy_template
-  only:
-    - main
-    - tags
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_TAG
 
 deploy:rollback:
   extends: .deploy_template
-  when: manual
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_TAG
+    - when: manual

@@ -1,5 +1,6 @@
 import { fetchJson } from "./client";
 import type {
+  AdminApiKeyOut,
   AdminBanRequest,
   AdminBanResponse,
   AdminDeleteResponse,
@@ -14,6 +15,19 @@ const ADMIN = "/api/v1/admin";
 
 function bearer(token: string): HeadersInit {
   return { Authorization: `Bearer ${token}` };
+}
+
+export function deleteAdminApiKey(accessToken: string, keyId: string) {
+  return fetchJson(`${ADMIN}/api-keys/${keyId}`, {
+    method: 'DELETE',
+    headers: bearer(accessToken),
+  });
+}
+
+export function getAdminApiKeys(accessToken: string) {
+  return fetchJson<{ api_keys: AdminApiKeyOut[] }>(`${ADMIN}/api-keys`, {
+    headers: bearer(accessToken),
+  });
 }
 
 export function getAdminUsers(accessToken: string) {

@@ -9,10 +9,17 @@ import {
   getAdminUsers,
   revokeAdminUserSessions,
   unbanAdminUser,
+  getAdminApiKeys,
+  deleteAdminApiKey,
 } from "@/shared/api/admin";
 import { ApiErrorDisplay } from "@/shared/components/ApiErrorDisplay";
 import { getAccessToken } from "@/shared/session";
-import type { AdminIncidentOut, AdminIpLocationOut, AdminUserOut } from "@/shared/api/types";
+import type {
+  AdminIncidentOut,
+  AdminIpLocationOut,
+  AdminUserOut,
+  AdminApiKeyOut,
+} from "@/shared/api/types";
 
 function maskHash(value?: string | null) {
   if (!value) return "Unavailable";
@@ -23,6 +30,11 @@ function maskHash(value?: string | null) {
 function shortId(value: string) {
   if (value.length <= 18) return value;
   return `${value.slice(0, 8)}...${value.slice(-6)}`;
+}
+
+function maskApiKey(key: string) {
+  if (key.length <= 12) return "*".repeat(key.length);
+  return `${key.slice(0, 8)}...${key.slice(-4)}`;
 }
 
 const FALLBACK_LATITUDE = -8;
@@ -84,59 +96,68 @@ export function UsersPage() {
   const [banReason, setBanReason] = useState("");
   const [banDuration, setBanDuration] = useState("60");
 
- async function refresh() {
-  if (!token) {
-    setLoading(false);
-    return;
-  }
-  setErr(null);
-  setLoading(true);
-  try {
-    const parsedIncidentLimit = Number.parseInt(incidentLimit, 10);
-    const [usersRes, locationsRes, incidentsRes] = await Promise.allSettled([
-      getAdminUsers(token),
-      getAdminIpLocations(token),
-      getAdminIncidents(token, {
-        incident_type: incidentTypeFilter || undefined,
-        notification_type: incidentLevelFilter || undefined,
-        limit: Number.isNaN(parsedIncidentLimit) ? 100 : parsedIncidentLimit,
-      }),
-    ]);
+  const [viewMode, setViewMode] = useState<"users" | "keys">("users");
+  const [apiKeys, setApiKeys] = useState<AdminApiKeyOut[]>([]);
+  const [actionBusyKeyId, setActionBusyKeyId] = useState<string | null>(null);
 
-    // Обработка пользователей
-    if (usersRes.status === 'fulfilled') {
-      setUsers(usersRes.value.users ?? []);
-    } else {
-      console.error('Failed to load users', usersRes.reason);
+  async function refresh() {
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    setErr(null);
+    setLoading(true);
+    try {
+      const parsedIncidentLimit = Number.parseInt(incidentLimit, 10);
+      const [usersRes, locationsRes, incidentsRes, keysRes] = await Promise.allSettled([
+        getAdminUsers(token),
+        getAdminIpLocations(token),
+        getAdminIncidents(token, {
+          incident_type: incidentTypeFilter || undefined,
+          notification_type: incidentLevelFilter || undefined,
+          limit: Number.isNaN(parsedIncidentLimit) ? 100 : parsedIncidentLimit,
+        }),
+        getAdminApiKeys(token),
+      ]);
+
+      if (usersRes.status === "fulfilled") {
+        setUsers(usersRes.value.users ?? []);
+      } else {
+        console.error("Failed to load users", usersRes.reason);
+        setUsers([]);
+        setErr(usersRes.reason);
+      }
+
+      if (locationsRes.status === "fulfilled") {
+        setLocations(locationsRes.value.locations ?? []);
+      } else {
+        console.error("Failed to load locations", locationsRes.reason);
+        setLocations([]);
+      }
+
+      if (incidentsRes.status === "fulfilled") {
+        setIncidents(incidentsRes.value.incidents ?? []);
+      } else {
+        console.error("Failed to load incidents", incidentsRes.reason);
+        setIncidents([]);
+      }
+
+      if (keysRes.status === "fulfilled") {
+        setApiKeys(keysRes.value.api_keys ?? []);
+      } else {
+        console.error("Failed to load api keys", keysRes.reason);
+        setApiKeys([]);
+      }
+    } catch (e) {
+      setErr(e);
       setUsers([]);
-      setErr(usersRes.reason); // показываем ошибку, но не блокируем остальное
-    }
-
-    // Обработка локаций
-    if (locationsRes.status === 'fulfilled') {
-      setLocations(locationsRes.value.locations ?? []);
-    } else {
-      console.error('Failed to load locations', locationsRes.reason);
       setLocations([]);
-    }
-
-    // Обработка инцидентов
-    if (incidentsRes.status === 'fulfilled') {
-      setIncidents(incidentsRes.value.incidents ?? []);
-    } else {
-      console.error('Failed to load incidents', incidentsRes.reason);
       setIncidents([]);
+      setApiKeys([]);
+    } finally {
+      setLoading(false);
     }
-  } catch (e) {
-    // Общая ошибка (маловероятна, но оставим)
-    setErr(e);
-    setUsers([]);
-    setLocations([]);
-    setIncidents([]);
-  } finally {
-    setLoading(false);
   }
-}
 
   useEffect(() => {
     if (!token) return;
@@ -153,6 +174,10 @@ export function UsersPage() {
   const rows = useMemo(() => {
     return [...users].sort((a, b) => a.email.localeCompare(b.email));
   }, [users]);
+
+  const sortedApiKeys = useMemo(() => {
+    return [...apiKeys].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }, [apiKeys]);
 
   const sortedLocations = useMemo(() => {
     return [...locations].sort((a, b) => {
@@ -186,6 +211,7 @@ export function UsersPage() {
 
   const selectedIsAdmin = selectedUser?.role === "admin";
   const selectedActionBusy = actionBusyId === selectedUser?.id;
+
   const uniqueIncidentTypes = useMemo(() => {
     return [...new Set(incidents.map((incident) => incident.incident_type))].sort();
   }, [incidents]);
@@ -205,6 +231,23 @@ export function UsersPage() {
       setSelectedLocationId(sortedLocations[0].id);
     }
   }, [selectedLocationId, sortedLocations]);
+
+  const handleDeleteApiKey = async (keyId: string, keyName: string) => {
+    if (!token) return;
+    if (!window.confirm(`Delete API key "${keyName}"? This action cannot be undone.`)) return;
+    setErr(null);
+    setOkMsg(null);
+    setActionBusyKeyId(keyId);
+    try {
+      await deleteAdminApiKey(token, keyId);
+      setOkMsg(`API key "${keyName}" deleted.`);
+      await refresh();
+    } catch (e) {
+      setErr(e);
+    } finally {
+      setActionBusyKeyId(null);
+    }
+  };
 
   return (
     <div className="dc-card">
@@ -229,8 +272,8 @@ export function UsersPage() {
 
       {loading ? (
         <p className="dc-sub">Loading...</p>
-      ) : !token ? null : err ? null : rows.length === 0 ? (
-        <p className="dc-sub">No users found.</p>
+      ) : !token ? null : err ? null : rows.length === 0 && apiKeys.length === 0 ? (
+        <p className="dc-sub">No data found.</p>
       ) : (
         <>
           <section className="dc-admin-map">
@@ -365,48 +408,123 @@ export function UsersPage() {
           </section>
 
           <section className="dc-settings-section">
-            <h2 className="dc-settings-h2">User management</h2>
-            <div className="dc-key-table" role="table" aria-label="Users list">
-              <div className="dc-key-table__head dc-key-table__head--users" role="row">
-                <div role="columnheader">ID</div>
-                <div role="columnheader">Last login</div>
-                <div role="columnheader">Sessions</div>
-                <div role="columnheader">Status</div>
-                <div role="columnheader" aria-label="Actions" />
+            <div className="dc-admin-incidents__head" style={{ marginBottom: "1rem" }}>
+              <div>
+                <h2 className="dc-settings-h2">User management</h2>
+                <p className="dc-sub" style={{ marginBottom: 0 }}>
+                  Manage users and their API keys.
+                </p>
               </div>
-              {rows.map((user) => (
-                <div className="dc-key-table__row dc-key-table__row--users" role="row" key={user.id}>
-                  <div role="cell" title={user.id}>
-                    <code className="dc-key-table__mono">{shortId(user.id)}</code>
-                  </div>
-                  <div role="cell">
-                    <span className="dc-admin-last-login">{formatWhen(user.last_login_at)}</span>
-                  </div>
-                  <div role="cell">
-                    <div className="dc-device-status">
-                      <span className={`dc-status-chip dc-status-chip--${user.has_active_session ? "active" : "pending"}`}>
-                        {user.has_active_session ? "Online" : "Offline"}
+              <div className="dc-admin-incidents__filters" style={{ justifyContent: "flex-end" }}>
+                <button
+                  type="button"
+                  className={`dc-btn ${viewMode === "users" ? "dc-btn-primary" : "dc-btn-ghost"}`}
+                  onClick={() => setViewMode("users")}
+                >
+                  Users
+                </button>
+                <button
+                  type="button"
+                  className={`dc-btn ${viewMode === "keys" ? "dc-btn-primary" : "dc-btn-ghost"}`}
+                  onClick={() => setViewMode("keys")}
+                >
+                  API keys
+                </button>
+              </div>
+            </div>
+
+            {viewMode === "users" ? (
+              // Существующая таблица пользователей
+              <div className="dc-key-table" role="table" aria-label="Users list">
+                <div className="dc-key-table__head dc-key-table__head--users" role="row">
+                  <div role="columnheader">ID</div>
+                  <div role="columnheader">Last login</div>
+                  <div role="columnheader">Sessions</div>
+                  <div role="columnheader">Status</div>
+                  <div role="columnheader" aria-label="Actions" />
+                </div>
+                {rows.map((user) => (
+                  <div className="dc-key-table__row dc-key-table__row--users" role="row" key={user.id}>
+                    <div role="cell" title={user.id}>
+                      <code className="dc-key-table__mono">{shortId(user.id)}</code>
+                    </div>
+                    <div role="cell">
+                      <span className="dc-admin-last-login">{formatWhen(user.last_login_at)}</span>
+                    </div>
+                    <div role="cell">
+                      <div className="dc-device-status">
+                        <span className={`dc-status-chip dc-status-chip--${user.has_active_session ? "active" : "pending"}`}>
+                          {user.has_active_session ? "Online" : "Offline"}
+                        </span>
+                        <span className="dc-device-status__meta">{user.active_sessions_count ?? 0} active</span>
+                      </div>
+                    </div>
+                    <div role="cell">
+                      <span className={`dc-status-chip dc-status-chip--${user.is_active ? "active" : "pending"}`}>
+                        {user.is_active ? "Active" : "Banned"}
                       </span>
-                      <span className="dc-device-status__meta">{user.active_sessions_count ?? 0} active</span>
+                    </div>
+                    <div role="cell" className="dc-key-table__actions">
+                      <button
+                        type="button"
+                        className="dc-btn dc-btn-ghost dc-btn-inline"
+                        onClick={() => setSelectedUser(user)}
+                      >
+                        View
+                      </button>
                     </div>
                   </div>
-                  <div role="cell">
-                    <span className={`dc-status-chip dc-status-chip--${user.is_active ? "active" : "pending"}`}>
-                      {user.is_active ? "Active" : "Banned"}
-                    </span>
-                  </div>
-                  <div role="cell" className="dc-key-table__actions">
-                    <button
-                      type="button"
-                      className="dc-btn dc-btn-ghost dc-btn-inline"
-                      onClick={() => setSelectedUser(user)}
-                    >
-                      View
-                    </button>
-                  </div>
+                ))}
+                {rows.length === 0 && <p className="dc-sub" style={{ padding: "1rem", textAlign: "center" }}>No users found.</p>}
+              </div>
+            ) : (
+              <div className="dc-key-table" role="table" aria-label="API keys list">
+                <div className="dc-key-table__head dc-key-table__head--users" role="row">
+                  <div role="columnheader">Name</div>
+                  <div role="columnheader">Email</div>          {/* Новая колонка */}
+                  <div role="columnheader">Key (masked)</div>
+                  <div role="columnheader">Created</div>
+                  <div role="columnheader">Last used</div>
+                  <div role="columnheader">Status</div>
+                  <div role="columnheader" aria-label="Actions" />
                 </div>
-              ))}
-            </div>
+                {sortedApiKeys.map((key) => (
+                  <div className="dc-key-table__row dc-key-table__row--users" role="row" key={key.id}>
+                    <div role="cell" title={key.name}>
+                      <strong>{key.name}</strong>
+                    </div>
+                    <div role="cell">                          {/* Новая ячейка */}
+                      {key.email}
+                    </div>
+                    <div role="cell">
+                      <code className="dc-key-table__mono">{maskApiKey(key.key)}</code>
+                    </div>
+                    <div role="cell">
+                      {formatWhen(key.created_at)}
+                    </div>
+                    <div role="cell">
+                      {key.last_used_at ? formatWhen(key.last_used_at) : "Never"}
+                    </div>
+                    <div role="cell">
+                      <span className={`dc-status-chip dc-status-chip--${key.is_active ? "active" : "pending"}`}>
+                        {key.is_active ? "Active" : "Revoked"}
+                      </span>
+                    </div>
+                    <div role="cell" className="dc-key-table__actions">
+                      <button
+                        type="button"
+                        className="dc-btn dc-btn-ghost dc-btn-inline"
+                        disabled={actionBusyKeyId === key.id}
+                        onClick={() => handleDeleteApiKey(key.id, key.name)}
+                      >
+                        {actionBusyKeyId === key.id ? "Deleting..." : "Delete"}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {sortedApiKeys.length === 0 && <p className="dc-sub" style={{ padding: "1rem", textAlign: "center" }}>No API keys found.</p>}
+              </div>
+            )}
           </section>
 
           <section className="dc-settings-section">
@@ -484,6 +602,7 @@ export function UsersPage() {
         </>
       )}
 
+      {/* Модалка пользователя - без изменений */}
       {selectedUser ? (
         <div
           className="dc-modal"

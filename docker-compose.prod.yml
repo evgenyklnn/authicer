@@ -9,10 +9,4 @@ services:
       - ./nginx/authicer-security-headers.inc:/etc/nginx/authicer-security-headers.inc:ro
       - ./certbot/www:/var/www/certbot:ro
       - ./certbot/conf:/etc/nginx/ssl:ro
-
-  certbot:
-    image: certbot/certbot
-    container_name: authicer-certbot
-    volumes:
-      - ./certbot/www:/var/www/certbot:rw
-      - ./certbot/conf:/etc/letsencrypt:rw
+      

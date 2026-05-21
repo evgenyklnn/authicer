@@ -14,12 +14,12 @@ include:
 # Test stage
 .test_template:
   stage: test
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH == "main"
-    - if: $CI_COMMIT_TAG
   variables:
     ENABLE_MR_PIPELINES: true
+  # rules:
+  #   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  #   - if: $CI_COMMIT_BRANCH == "main"
+  #   - if: $CI_COMMIT_TAG
 
 sast:
   extends: .test_template

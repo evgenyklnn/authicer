@@ -19,6 +19,12 @@ export function SettingsMenuPage() {
           <div className="dc-menu-item__title">API keys</div>
           <div className="dc-menu-item__sub">Create and copy external API key</div>
         </Link>
+        <Link to="/app/oauth-apps" className="dc-menu-item" role="listitem">
+          <div className="dc-menu-item__title">OAuth applications</div>
+          <div className="dc-menu-item__sub">
+            OAuth-приложения (App B): Client ID / Secret для аутентификации по устройству
+          </div>
+        </Link>
         <Link to="/app/api-docs" className="dc-menu-item" role="listitem">
           <div className="dc-menu-item__title">API docs</div>
           <div className="dc-menu-item__sub">REST API for external clients</div>

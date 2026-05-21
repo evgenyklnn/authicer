@@ -104,3 +104,64 @@ CREATE INDEX ix_user_sessions_user_id ON user_sessions(user_id);
 CREATE UNIQUE INDEX ux_user_sessions_refresh_token_hash ON user_sessions(refresh_token_hash);
 CREATE INDEX ix_user_sessions_expires_at ON user_sessions(expires_at);
 CREATE INDEX ix_user_sessions_revoked_at ON user_sessions(revoked_at);
+
+-- OAuth IDP: registered third-party applications (App B)
+CREATE TABLE oauth_idp_apps (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    owner_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    client_id VARCHAR(64) NOT NULL UNIQUE,
+    client_secret_hash VARCHAR(255) NOT NULL,
+    client_secret_hint VARCHAR(8) NOT NULL,
+    name VARCHAR(120) NOT NULL,
+    description TEXT,
+    homepage_url TEXT,
+    redirect_uris TEXT[] NOT NULL,
+    allowed_origins TEXT[] NOT NULL DEFAULT '{}',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    revoked_at TIMESTAMPTZ
+);
+CREATE INDEX ix_oauth_idp_apps_owner ON oauth_idp_apps(owner_user_id);
+
+-- OAuth IDP: identity = (app_id, external_login) optionally linked to Authicer user
+CREATE TABLE oauth_idp_identities (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    app_id UUID NOT NULL REFERENCES oauth_idp_apps(id) ON DELETE CASCADE,
+    external_login VARCHAR(320) NOT NULL,
+    linked_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (app_id, external_login)
+);
+CREATE INDEX ix_oauth_idp_identities_user ON oauth_idp_identities(linked_user_id);
+
+-- OAuth IDP: fingerprints bound to identity
+CREATE TABLE oauth_idp_devices (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    identity_id UUID NOT NULL REFERENCES oauth_idp_identities(id) ON DELETE CASCADE,
+    fingerprint_hash BYTEA NOT NULL,
+    status device_status NOT NULL DEFAULT 'ACTIVE',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_used_at TIMESTAMPTZ,
+    UNIQUE (identity_id, fingerprint_hash)
+);
+CREATE INDEX ix_oauth_idp_devices_identity ON oauth_idp_devices(identity_id);
+
+-- OAuth IDP: one-time authorization codes exchanged for register/verify result
+CREATE TYPE oauth_idp_code_kind AS ENUM ('register', 'verify');
+CREATE TABLE oauth_idp_codes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    app_id UUID NOT NULL REFERENCES oauth_idp_apps(id) ON DELETE CASCADE,
+    code_hash BYTEA NOT NULL UNIQUE,
+    kind oauth_idp_code_kind NOT NULL,
+    external_login VARCHAR(320) NOT NULL,
+    redirect_uri TEXT NOT NULL,
+    state TEXT,
+    -- Result is set when the code is finalized (after consent submission).
+    -- For register: {"device_id": "...", "fingerprint_registered": true}
+    -- For verify:   {"verified": true|false, "device_id": "..."}
+    result JSONB,
+    expires_at TIMESTAMPTZ NOT NULL,
+    redeemed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX ix_oauth_idp_codes_app ON oauth_idp_codes(app_id);
+CREATE INDEX ix_oauth_idp_codes_expires ON oauth_idp_codes(expires_at);

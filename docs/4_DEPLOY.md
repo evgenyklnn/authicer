@@ -1,82 +1,52 @@
 # Руководство по настройке и запуску системы
 
-> Установка и запуск **Authicer** в среде разработки и через Docker Compose.
+## Локальное тестирование
 
-## Требования
-
-| Компонент | Версия (рекомендуется) |
-|-----------|-------------------------|
-| Docker + Docker Compose | актуальные stable |
-| Python (локальный backend) | 3.11+ |
-| Node.js (локальный frontend) | 18+ |
-
-## Быстрый старт (Docker)
+При локальном тестировании используются `docker-compose.yml` и `docker-compose.override.yml`, `nginx/default.dev.conf` (без TLS). 
 
 1. Клонировать репозиторий и перейти в корень проекта.
 
 2. Создать `.env` из примера:
 
-   ```powershell
+   ```
    copy .env.example .env
    ```
 
 3. Задать обязательные значения (см. таблицу ниже): как минимум `POSTGRES_*`, `DATABASE_URL`, `JWT_SECRET_KEY`, `REDIS_PASSWORD`, `REDIS_URL`.
 
 4. Запуск:
-
-   ```powershell
+   ```
    docker compose up -d --build
    ```
 
-5. Проверка (продакшен-стенд):
+5. Остановка:
+   ```
+   docker compose down
+   ```
 
-   | Проверка | URL / команда |
-   |----------|----------------|
-   | Сайт | [https://authicer.waslab.top/](https://authicer.waslab.top/) |
-   | Frontend health | `https://authicer.waslab.top/health` → `healthy` |
-   | API health | `https://authicer.waslab.top/api/v1/health` → `{"status":"ok"}` |
-   | OpenAPI | `docs/api/swagger.yaml` (см. `docs/api/README.md`) |
+## Production-конфигурация
 
-   На той же машине, где крутится Docker без внешнего DNS: `http://localhost/health`, `http://localhost/api/v1/health`.
+Деплой на authicer.waslab.top выполняется при помощи GitLab CI/CD при коммитах в main и создании тэгов. В `.gitlab-ci.yml` имеются команды для деплоя. Для ручного развертывания необходимо скопировать как минимум `docker-compose.yml`, `docker-compose.prod.yml`, директории `nginx` и `sql`.
 
-6. Схема БД создаётся автоматически из `db/init.sql` при **первом** запуске пустого тома `authicer_pgdata`.
+Для получения образов `authicer/frontend` и `authicer/backend` из container registry необходимо войти в `registry.gitlab.com` при помощи `docker login`.
 
-### Сброс базы (если схема устарела)
+Также необходимо получить сертификаты при помощи certbot и поместить их в `certbot/conf`
 
-```powershell
+Настройка `.env` аналогична локальной.
+
+Все команды docker-compose должны выполняться с указанием двух файлов (`docker compose -f docker-compose.yml -f docker-compose.prod.yml`). Например, запуск:
+```
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+```
+
+### Сброс базы данных
+
+```
 docker compose down -v
 docker compose up -d --build
 ```
 
 > Внимание: `-v` удаляет все данные PostgreSQL.
-
-## Локальный запуск backend (без Docker API)
-
-1. PostgreSQL и Redis должны быть доступны (можно только `postgres` + `redis` из compose).
-
-2. В `.env` для хоста Windows/macOS заменить хосты в URL:
-   - `DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/database` — если Postgres не проброшен, добавьте `ports` в compose или используйте контейнер с пробросом.
-   - `REDIS_URL=redis://:password@localhost:6379/0`
-
-3. Из каталога `backend`:
-
-   ```powershell
-   python -m venv .venv
-   .\.venv\Scripts\pip install -r requirements.txt
-   .\.venv\Scripts\uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 --proxy-headers
-   ```
-
-Подробнее: `backend/README.md`.
-
-## Локальный запуск frontend
-
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-Vite dev-server проксирует API согласно `vite.config.ts`.
 
 ## Структура compose-сервисов
 
@@ -84,8 +54,8 @@ Vite dev-server проксирует API согласно `vite.config.ts`.
 |--------|-----------|--------------|
 | postgres | authicer-postgres | внутренняя сеть |
 | redis | authicer-redis | внутренняя сеть |
-| backend | authicer-backend | `8000:8000` |
-| frontend | authicer-frontend | `80:8080` |
+| backend | authicer-backend | внутренняя сеть |
+| frontend | authicer-frontend | `80:8080`, `443:8443` |
 
 Сеть: `authicer_net`. Тома: `authicer_pgdata`, `backend_storage`, `backend_logs`.
 
@@ -93,9 +63,9 @@ Vite dev-server проксирует API согласно `vite.config.ts`.
 
 | Имя переменной | Описание | Пример / по умолчанию |
 |----------------|----------|------------------------|
-| `POSTGRES_USER` | Пользователь PostgreSQL | `user` |
+| `POSTGRES_USER` | Пользователь PostgreSQL | `authicer` |
 | `POSTGRES_PASSWORD` | Пароль PostgreSQL | задать в `.env` |
-| `POSTGRES_DB` | Имя БД | `database` |
+| `POSTGRES_DB` | Имя БД | `authicer` |
 | `DATABASE_URL` | SQLAlchemy URL для backend | `postgresql+psycopg://user:pass@authicer-postgres:5432/database` (в Docker) |
 | `JWT_SECRET_KEY` | Секрет подписи JWT | длинная случайная строка |
 | `JWT_EXPIRE_MINUTES` | Время жизни access JWT | `60` |
@@ -118,18 +88,7 @@ Vite dev-server проксирует API согласно `vite.config.ts`.
 
 Пароль в `.env` применяется к **новому** тома при первом `docker compose up`. Если том `authicer_pgdata` уже создан со старым паролем, смена `.env` не изменит пароль внутри БД — нужен `docker compose down -v` или `ALTER USER` вручную.
 
-### DATABASE_URL: Docker vs локальный uvicorn
-
-| Среда | Хост в URL |
-|-------|------------|
-| Backend в Docker | `authicer-postgres` |
-| uvicorn на хосте | `localhost` (и проброс порта 5432, если нужен) |
-
-## CI/CD
-
-Сборка образов и деплой описаны в `.gitlab-ci.yml` (registry `registry.gitlab.com/zakalu/authicer/...`).
-
-## Диагностика
+## Траблшутинг
 
 | Симптом | Действие |
 |---------|----------|

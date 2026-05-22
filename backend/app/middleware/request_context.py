@@ -19,7 +19,10 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         self.logger = get_request_logger()
 
     async def dispatch(self, request: Request, call_next: Any) -> Any:
-        request_id = new_request_id()
+        try:
+            request_id = request.headers["X-Request-Id"]
+        except KeyError:
+            request_id = new_request_id()
         request.state.request_id = request_id
         started = perf_counter()
 

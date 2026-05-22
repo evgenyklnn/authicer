@@ -12,6 +12,7 @@ const PUBLIC_PATHS = new Set([
   "/oauth",
   "/oauth/callback",
   "/oauth/success",
+  "/idp/consent",
   "/verify-otp",
   "/recover-totp",
   "/banned",

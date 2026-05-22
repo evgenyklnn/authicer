@@ -52,4 +52,13 @@ class Settings(BaseSettings):
     cors_allow_origins: str = ""
     cors_allow_credentials: bool = True
 
+    # OAuth IDP: third-party apps (App B) integration.
+    # idp_public_base_url is the public origin of Authicer used to build absolute consent URLs
+    # passed inside `authicer-button.js`. Example: https://authicer.example.com
+    idp_public_base_url: str = ""
+    # TTL of authorization codes returned to App B (seconds). Codes are one-time-use.
+    idp_code_ttl_seconds: int = 300
+    # TTL of pending `request_id` between /idp/authorize and /idp/consent (seconds).
+    idp_request_ttl_seconds: int = 600
+
 settings = Settings()

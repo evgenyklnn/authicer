@@ -20,6 +20,19 @@
 - `PAYLOAD_TOO_LARGE` (`413`) — превышен размер upload payload.
 - `UNSUPPORTED_MEDIA_TYPE` (`415`) — неподдерживаемый MIME type.
 
+## OAuth IDP (`/api/v1/idp/*`, `/api/v1/me/oauth-apps`)
+
+| Code | HTTP | Где встречается |
+|---|---:|---|
+| `IDP_APP_NOT_FOUND` | 404 | управление приложениями (`/me/oauth-apps`) |
+| `IDP_APP_REVOKED` | 403/409 | revoked `client_id` (consent/exchange/update) |
+| `IDP_INVALID_CLIENT` | 400/401 | неизвестный `client_id` или невалидный `client_secret` |
+| `IDP_INVALID_REDIRECT_URI` | 400 | `redirect_uri` вне allow-list приложения |
+| `IDP_INVALID_CODE` | 400/404 | неизвестный или незавершённый authorization code |
+| `IDP_CODE_EXPIRED` | 410 | authorization code или `request_id` истёк |
+| `IDP_CODE_ALREADY_REDEEMED` | 409 | повторный exchange или finalize одного кода |
+| `IDP_CONSENT_DENIED` | 400 | пользователь отказался на consent-странице |
+
 ## Полный список кодов из backend
 
 Ниже перечислены все `error.code`, которые сейчас используются в backend-коде проекта.

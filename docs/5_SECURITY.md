@@ -30,6 +30,26 @@
 - API key: Ed25519; секрет показывается **один раз** при создании; отзыв через `revoked_at`.
 - Публичные эндпоинты `/api/v1/public/*` требуют валидный API key в заголовке авторизации.
 
+### Authicer как OAuth IDP (`/api/v1/idp/*`, `/api/v1/me/oauth-apps`)
+
+Authicer выступает identity-провайдером для сторонних приложений (App B), предоставляя
+risk-факторную проверку через отпечаток устройства. Подробная инструкция —
+[`docs/api/oauth-idp.md`](api/oauth-idp.md).
+
+| Контроль | Реализация |
+|----------|------------|
+| `client_secret` | bcrypt-хэш в `oauth_idp_apps.client_secret_hash`; в plaintext выдаётся **один раз** при создании или ротации (`POST /me/oauth-apps`, `.../secret/rotate`). |
+| `redirect_uri` | Exact-match по списку `oauth_idp_apps.redirect_uris`; любые отклонения → `IDP_INVALID_REDIRECT_URI`. |
+| `state` | Echo-параметр; App B обязано проверять его на callback (CSRF). Виджет `authicer-button.js` генерирует случайный `state` и хранит в `sessionStorage`. |
+| Одноразовые `code` | TTL `IDP_CODE_TTL_SECONDS` (по умолчанию 300 с); в БД хранится только `sha256(code)`; повторный `exchange` → `IDP_CODE_ALREADY_REDEEMED`. |
+| Draft `request_id` | TTL `IDP_REQUEST_TTL_SECONDS` (по умолчанию 600 с) на время между `/idp/authorize` и `/idp/consent`. |
+| Изоляция отпечатка | FingerprintJS работает на домене Authicer; App B получает только результат verify (true/false) или подтверждение register. |
+| Register только после login в App B | Authicer не знает сессию App B: **приложение Б** обязано вызывать `intent=register` только для аутентифицированного пользователя (настройки / security). Публичная кнопка register на login — уязвимость. См. пакет `authicer-idp`. |
+| Анонимная идентичность | Если пользователь не залогинен в Authicer — отпечаток привязывается к `(client_id, external_login)` без `linked_user_id`. При `link_to_account=true` — к `users.id`. |
+| Инциденты | При `verify=false` для связанного аккаунта → запись `FINGERPRINT_VERIFICATION_FAILURE` (вес 200) в `incidents`. |
+| Server-to-server | `POST /idp/exchange` не использует CORS (вызов с бэкенда App B); никакие cookie/Bearer не требуются. |
+| Soft-revoke | `DELETE /me/oauth-apps/{id}` ставит `revoked_at`; все будущие обмены — `IDP_APP_REVOKED`. |
+
 ### Авторизация
 
 - Роль `admin` проверяется на всех `/api/v1/admin/*`.

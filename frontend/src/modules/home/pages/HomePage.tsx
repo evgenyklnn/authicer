@@ -177,13 +177,17 @@ export function HomePage() {
       ) : null}
 
       <p className="dc-hero-links">
-        <Link to="/app/settings/profile">Profile settings</Link>
+        <Link to="/app/settings">Settings</Link>
         {" · "}
-        <Link to="/app/api-keys">Get API key</Link>
+        <Link to="/app/oauth-apps">OAuth applications</Link>
+        {" · "}
+        <Link to="/app/settings/profile">Profile</Link>
+        {" · "}
+        <Link to="/app/api-keys">API keys</Link>
         {" · "}
         <Link to="/app/api-docs">API docs</Link>
         {" · "}
-        <Link to="/totp-setup">2FA security</Link>
+        <Link to="/totp-setup">2FA</Link>
       </p>
     </div>
   );

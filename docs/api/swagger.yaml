@@ -2288,6 +2288,368 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /me/oauth-apps:
+    get:
+      tags:
+      - oauth-apps
+      summary: List OAuth IDP applications
+      description: List all OAuth applications registered by the current user.
+      operationId: oauth_apps_list_api_v1_me_oauth_apps_get
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthAppsListResponse'
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+      - oauth-apps
+      summary: Register OAuth IDP application
+      description: Create a new OAuth IDP application. `client_secret` is returned exactly once.
+      operationId: oauth_apps_create_api_v1_me_oauth_apps_post
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OAuthAppCreateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthAppCreatedResponse'
+        '400':
+          description: Bad request / validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /me/oauth-apps/{app_id}:
+    patch:
+      tags:
+      - oauth-apps
+      summary: Update OAuth IDP application
+      description: Update metadata, redirect URIs, or allowed origins of an owned app.
+      operationId: oauth_apps_update_api_v1_me_oauth_apps__app_id__patch
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: app_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OAuthAppUpdateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthAppOut'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: App not found (`IDP_APP_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: App revoked (`IDP_APP_REVOKED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - oauth-apps
+      summary: Revoke OAuth IDP application
+      description: Soft-revoke the application. `client_secret` stops working immediately.
+      operationId: oauth_apps_revoke_api_v1_me_oauth_apps__app_id__delete
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: app_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthAppActionResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: App not found (`IDP_APP_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /me/oauth-apps/{app_id}/secret/rotate:
+    post:
+      tags:
+      - oauth-apps
+      summary: Rotate OAuth IDP client_secret
+      description: Replace `client_secret`. The previous secret stops working immediately.
+      operationId: oauth_apps_rotate_secret_api_v1_me_oauth_apps__app_id__secret_rotate_post
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: app_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthAppCreatedResponse'
+        '404':
+          description: App not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: App revoked (`IDP_APP_REVOKED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /idp/apps/{client_id}/public:
+    get:
+      tags:
+      - idp
+      summary: Public OAuth IDP application metadata
+      description: Public metadata used by the consent page (name, description, homepage).
+      operationId: idp_app_public_api_v1_idp_apps__client_id__public_get
+      parameters:
+      - name: client_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdpAppPublic'
+        '400':
+          description: Unknown `client_id` (`IDP_INVALID_CLIENT`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: App revoked (`IDP_APP_REVOKED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /idp/authorize:
+    post:
+      tags:
+      - idp
+      summary: Begin OAuth IDP redirect flow
+      description: |
+        Called by Authicer SPA on the consent page to validate `client_id`,
+        `redirect_uri`, and `intent`, and reserve a short-lived `request_id`
+        that the SPA will finalize via `/idp/consent`.
+      operationId: idp_authorize_api_v1_idp_authorize_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdpAuthorizeRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdpAuthorizeResponse'
+        '400':
+          description: |
+            `IDP_INVALID_CLIENT`, `IDP_INVALID_REDIRECT_URI`, `VALIDATION_ERROR`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: App revoked (`IDP_APP_REVOKED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /idp/consent:
+    post:
+      tags:
+      - idp
+      summary: Finalize OAuth IDP redirect flow
+      description: |
+        Collects user fingerprint, finalizes the draft authorization code
+        and returns the absolute redirect URL pointing back to App B with
+        a one-time `code` and the original `state`.
+      operationId: idp_consent_api_v1_idp_consent_post
+      security:
+      - BearerAuth: []
+      - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdpConsentRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdpConsentResponse'
+        '400':
+          description: |
+            `IDP_CONSENT_DENIED`, `VALIDATION_ERROR`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Unknown `request_id` (`IDP_INVALID_CODE`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: |
+            `IDP_CODE_ALREADY_REDEEMED`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '410':
+          description: |
+            `IDP_CODE_EXPIRED`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /idp/exchange:
+    post:
+      tags:
+      - idp
+      summary: Exchange one-time `code` for fingerprint result
+      description: |
+        Server-to-server endpoint. App B sends `client_id`, `client_secret`,
+        and the `code` it received via redirect. Returns the result of the
+        register or verify operation. The `code` is single-use.
+      operationId: idp_exchange_api_v1_idp_exchange_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdpExchangeRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdpExchangeResponse'
+        '400':
+          description: |
+            `IDP_INVALID_CODE`, `VALIDATION_ERROR`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: |
+            `IDP_INVALID_CLIENT`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: |
+            `IDP_APP_REVOKED`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: |
+            `IDP_CODE_ALREADY_REDEEMED`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '410':
+          description: |
+            `IDP_CODE_EXPIRED`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /admin/users/{target_user_id}/ban:
     post:
       tags:
@@ -3941,6 +4303,308 @@ components:
       properties:
         error:
           $ref: '#/components/schemas/ErrorBody'
+    OAuthAppOut:
+      type: object
+      required:
+      - id
+      - client_id
+      - name
+      - description
+      - homepage_url
+      - redirect_uris
+      - allowed_origins
+      - client_secret_hint
+      - created_at
+      - revoked_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        client_id:
+          type: string
+          example: app_2f9e4c8a1b6d7e90
+        name:
+          type: string
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+        homepage_url:
+          anyOf:
+          - type: string
+            format: uri
+          - type: 'null'
+        redirect_uris:
+          type: array
+          items:
+            type: string
+            format: uri
+        allowed_origins:
+          type: array
+          items:
+            type: string
+            format: uri
+        client_secret_hint:
+          type: string
+          example: 9af2
+        created_at:
+          type: string
+          format: date-time
+        revoked_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+    OAuthAppsListResponse:
+      type: object
+      required:
+      - status
+      - apps
+      properties:
+        status:
+          type: string
+        apps:
+          type: array
+          items:
+            $ref: '#/components/schemas/OAuthAppOut'
+    OAuthAppCreateRequest:
+      type: object
+      required:
+      - name
+      - redirect_uris
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        description:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+        homepage_url:
+          anyOf:
+          - type: string
+            format: uri
+          - type: 'null'
+        redirect_uris:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: string
+            format: uri
+        allowed_origins:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            format: uri
+    OAuthAppUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        description:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+        homepage_url:
+          anyOf:
+          - type: string
+            format: uri
+          - type: 'null'
+        redirect_uris:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: string
+            format: uri
+        allowed_origins:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            format: uri
+    OAuthAppCreatedResponse:
+      type: object
+      required:
+      - status
+      - app
+      - client_secret
+      properties:
+        status:
+          type: string
+        app:
+          $ref: '#/components/schemas/OAuthAppOut'
+        client_secret:
+          type: string
+          description: Full client_secret. Shown exactly once at creation/rotation.
+    OAuthAppActionResponse:
+      type: object
+      required:
+      - status
+      - message
+      properties:
+        status:
+          type: string
+        message:
+          type: string
+    IdpAppPublic:
+      type: object
+      required:
+      - client_id
+      - name
+      - description
+      - homepage_url
+      properties:
+        client_id:
+          type: string
+        name:
+          type: string
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+        homepage_url:
+          anyOf:
+          - type: string
+            format: uri
+          - type: 'null'
+    IdpAuthorizeRequest:
+      type: object
+      required:
+      - client_id
+      - redirect_uri
+      - login
+      - intent
+      properties:
+        client_id:
+          type: string
+          minLength: 8
+          maxLength: 64
+        redirect_uri:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        login:
+          type: string
+          minLength: 1
+          maxLength: 320
+        intent:
+          type: string
+          enum:
+          - register
+          - verify
+        state:
+          anyOf:
+          - type: string
+            maxLength: 512
+          - type: 'null'
+    IdpAuthorizeResponse:
+      type: object
+      required:
+      - status
+      - request_id
+      - intent
+      - external_login
+      - app
+      - expires_at
+      properties:
+        status:
+          type: string
+        request_id:
+          type: string
+          format: uuid
+        intent:
+          type: string
+          enum:
+          - register
+          - verify
+        external_login:
+          type: string
+        app:
+          $ref: '#/components/schemas/IdpAppPublic'
+        expires_at:
+          type: string
+          format: date-time
+    IdpConsentRequest:
+      type: object
+      required:
+      - request_id
+      - fingerprint
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        fingerprint:
+          type: string
+          minLength: 4
+          maxLength: 2048
+        consent:
+          type: boolean
+          default: true
+        link_to_account:
+          type: boolean
+          default: false
+    IdpConsentResponse:
+      type: object
+      required:
+      - status
+      - redirect_url
+      properties:
+        status:
+          type: string
+        redirect_url:
+          type: string
+          format: uri
+    IdpExchangeRequest:
+      type: object
+      required:
+      - client_id
+      - client_secret
+      - code
+      properties:
+        client_id:
+          type: string
+        client_secret:
+          type: string
+        code:
+          type: string
+    IdpExchangeResponse:
+      type: object
+      required:
+      - status
+      - kind
+      - client_id
+      - external_login
+      properties:
+        status:
+          type: string
+        kind:
+          type: string
+          enum:
+          - register
+          - verify
+        client_id:
+          type: string
+        external_login:
+          type: string
+        verified:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+        device_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        fingerprint_registered:
+          anyOf:
+          - type: boolean
+          - type: 'null'
   securitySchemes:
     BearerAuth:
       type: http

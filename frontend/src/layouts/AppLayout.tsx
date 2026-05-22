@@ -76,6 +76,7 @@ export function AppLayout() {
               <>
                 <span className="dc-topnav-user">{email ?? "Signed in"}</span>
                 <Link to="/app/settings">Settings</Link>
+                <Link to="/app/oauth-apps">OAuth apps</Link>
                 {isAdmin ? <Link to="/flvby">Users</Link> : null}
                 <Link to="/logout">Log out</Link>
               </>

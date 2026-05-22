@@ -215,3 +215,90 @@ export type AdminSessionsRevokeResponse = {
   message: string;
   revoked_sessions_count: number;
 };
+
+// ---------------------------------------------------------------------------
+// OAuth IDP: third-party application registry + redirect flow.
+// ---------------------------------------------------------------------------
+
+export type OAuthAppOut = {
+  id: string;
+  client_id: string;
+  name: string;
+  description: string | null;
+  homepage_url: string | null;
+  redirect_uris: string[];
+  allowed_origins: string[];
+  client_secret_hint: string;
+  created_at: string;
+  revoked_at: string | null;
+};
+
+export type OAuthAppsListResponse = {
+  status: string;
+  apps: OAuthAppOut[];
+};
+
+export type OAuthAppCreateRequest = {
+  name: string;
+  description?: string | null;
+  homepage_url?: string | null;
+  redirect_uris: string[];
+  allowed_origins?: string[];
+};
+
+export type OAuthAppUpdateRequest = {
+  name?: string;
+  description?: string | null;
+  homepage_url?: string | null;
+  redirect_uris?: string[];
+  allowed_origins?: string[];
+};
+
+export type OAuthAppCreatedResponse = {
+  status: string;
+  app: OAuthAppOut;
+  client_secret: string;
+};
+
+export type OAuthAppActionResponse = {
+  status: string;
+  message: string;
+};
+
+export type IdpIntent = "register" | "verify";
+
+export type IdpAppPublic = {
+  client_id: string;
+  name: string;
+  description: string | null;
+  homepage_url: string | null;
+};
+
+export type IdpAuthorizeRequest = {
+  client_id: string;
+  redirect_uri: string;
+  login: string;
+  intent: IdpIntent;
+  state?: string | null;
+};
+
+export type IdpAuthorizeResponse = {
+  status: string;
+  request_id: string;
+  intent: IdpIntent;
+  external_login: string;
+  app: IdpAppPublic;
+  expires_at: string;
+};
+
+export type IdpConsentRequest = {
+  request_id: string;
+  fingerprint: string;
+  consent?: boolean;
+  link_to_account?: boolean;
+};
+
+export type IdpConsentResponse = {
+  status: string;
+  redirect_url: string;
+};

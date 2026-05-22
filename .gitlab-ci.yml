@@ -163,6 +163,4 @@ deploy:production:
 deploy:rollback:
   extends: .deploy_template
   rules:
-    - if: $CI_COMMIT_BRANCH == "main"
-    - if: $CI_COMMIT_TAG
     - when: manual

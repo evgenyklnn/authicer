@@ -43,7 +43,10 @@ sonarqube:
       
   script:
     - curl -Iv https://sonar.waslab.top/api/v2/analysis/version || true
-    - sonar-scanner -Dsonar.host.url="${SONAR_HOST_URL}" -Dsonar.scanner.skipJreProvisioning=true
+    - sonar-scanner
+      -Dsonar.host.url="${SONAR_HOST_URL}"
+      -Dsonar.scanner.skipJreProvisioning=true
+      -Dsonar.scanner.http.version=1.1
   allow_failure: true
   rules:
     - if: $CI_PIPELINE_SOURCE == 'merge_request_event'

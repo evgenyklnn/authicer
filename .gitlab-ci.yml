@@ -41,7 +41,8 @@ sonarqube:
       - "${SONAR_USER_HOME}/cache"
       - sonar-scanner/
       
-  script: 
+  script:
+    - curl -Iv https://sonar.waslab.top/api/v2/analysis/version || true
     - sonar-scanner -Dsonar.host.url="${SONAR_HOST_URL}" -Dsonar.scanner.skipJreProvisioning=true
   allow_failure: true
   rules:
@@ -143,6 +144,7 @@ release:archive:
         echo $CI_DEPLOY_PASSWORD | docker login -u $CI_DEPLOY_USER --password-stdin $CI_REGISTRY &&
         export IMAGE_TAG=$DEPLOY_TAG &&
         docker compose pull &&
+        docker compose -f docker-compose.yml -f docker-compose.prod.yml down --remove-orphans &&
         docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --force-recreate
       "
   environment:

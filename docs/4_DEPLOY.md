@@ -87,12 +87,3 @@ docker compose up -d --build
 ### Важно про пароль PostgreSQL
 
 Пароль в `.env` применяется к **новому** тома при первом `docker compose up`. Если том `authicer_pgdata` уже создан со старым паролем, смена `.env` не изменит пароль внутри БД — нужен `docker compose down -v` или `ALTER USER` вручную.
-
-## Траблшутинг
-
-| Симптом | Действие |
-|---------|----------|
-| `401` / ошибка БД | Проверить `DATABASE_URL`, логи `docker logs authicer-backend` |
-| `429 RATE_LIMIT_EXCEEDED` | Redis недоступен или лимит исчерпан; проверить `REDIS_URL` |
-| Просмотр API | Импортировать `docs/api/swagger.yaml` в Swagger Editor |
-| OAuth redirect mismatch | `OAUTH_CALLBACK_URL` должен совпадать с настройками приложения у провайдера |

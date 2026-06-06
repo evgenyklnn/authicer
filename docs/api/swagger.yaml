@@ -11,7 +11,7 @@ info:
 
     - Cookies `authicer_access` / `authicer_refresh` (браузерные сценарии)
 
-    - Заголовки `X-Api-Key-Secret` (+ опционально `X-Api-Key-Id`) для `/public/*`
+    - Заголовок `X-Api-Key` (составной ключ устройства) для `/public/*` и `/auth/device-*`
 
 
     **Ошибки:** `{ "error": { "code", "message", "requestId" } }`, заголовок `X-Request-Id`.
@@ -46,7 +46,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/RegisterResponse'
         '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          description: Bad request (`VALIDATION_ERROR`)
           content:
             application/json:
               schema:
@@ -54,26 +54,30 @@ paths:
               example:
                 error:
                   code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  message: 'email: value is not a valid email address'
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
-        '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          description: Conflict (`USER_ALREADY_EXISTS`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_ALREADY_EXISTS
+                  message: User with this email already exists.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -85,6 +89,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /auth/login:
     post:
       tags:
@@ -106,7 +115,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/LoginResponse'
         '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          description: Bad request (`VALIDATION_ERROR`)
           content:
             application/json:
               schema:
@@ -114,26 +123,30 @@ paths:
               example:
                 error:
                   code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  message: 'email: value is not a valid email address'
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`INVALID_CREDENTIALS`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: INVALID_CREDENTIALS
+                  message: Invalid email or password.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -145,6 +158,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /auth/refresh:
     post:
       tags:
@@ -154,35 +172,28 @@ paths:
       responses:
         '204':
           description: Successful Response
-        '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
               example:
                 error:
-                  code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  code: UNAUTHORIZED
+                  message: Missing access token.
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
-        '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -194,6 +205,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /auth/logout:
     post:
       tags:
@@ -203,35 +219,17 @@ paths:
       responses:
         '204':
           description: Successful Response
-        '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                error:
-                  code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
-                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
-        '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -243,6 +241,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /auth/oauth/{provider}/authorize:
     get:
       tags:
@@ -258,40 +261,24 @@ paths:
           type: string
           title: Provider
       responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema: {}
-        '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
-          content:
-            application/json:
+        '302':
+          description: Redirect to the OAuth provider authorize URL.
+          headers:
+            Location:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                error:
-                  code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
-                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
-        '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                type: string
+                format: uri
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -303,12 +290,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /auth/oauth/callback:
     get:
       tags:
       - oauth
       summary: Oauth Callback
-      description: Complete OAuth callback and redirect to frontend with token in hash.
+      description: Complete OAuth callback and redirect browser to frontend with token in hash.
       operationId: oauth_callback_api_v1_auth_oauth_callback_get
       parameters:
       - name: code
@@ -344,40 +336,25 @@ paths:
           - type: 'null'
           title: Error Description
       responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema: {}
-        '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
-          content:
-            application/json:
+        '302':
+          description: Redirect to the frontend with tokens in the URL fragment on success, or back to the login page with
+            `oauth_error`/`oauth_message` query params.
+          headers:
+            Location:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                error:
-                  code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
-                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
-        '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                type: string
+                format: uri
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -389,6 +366,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /auth/totp-setup:
     post:
       tags:
@@ -410,7 +392,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TotpSetupResponse'
         '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          description: Bad request (`VALIDATION_ERROR`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
@@ -418,26 +400,41 @@ paths:
               example:
                 error:
                   code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  message: 'email: value is not a valid email address'
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`INVALID_TOKEN`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: INVALID_TOKEN
+                  message: Invalid or expired token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          description: Conflict (`TOTP_ALREADY_SETUP`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: TOTP_ALREADY_SETUP
+                  message: TOTP is already setup for this user.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -449,6 +446,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /auth/totp-verify:
     post:
       tags:
@@ -470,7 +472,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TotpVerifyResponse'
         '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          description: Bad request (`VALIDATION_ERROR`, `USER_NOT_FOUND`, `TOTP_NOT_SETUP`)
           content:
             application/json:
               schema:
@@ -478,26 +480,30 @@ paths:
               example:
                 error:
                   code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  message: 'email: value is not a valid email address'
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`INVALID_TOKEN`, `INVALID_TOTP_CODE`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: INVALID_TOKEN
+                  message: Invalid or expired token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -509,6 +515,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /auth/totp-recover:
     post:
       tags:
@@ -530,7 +541,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TotpRecoverResponse'
         '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          description: Bad request (`VALIDATION_ERROR`, `USER_NOT_FOUND`, `TOTP_NOT_SETUP`)
           content:
             application/json:
               schema:
@@ -538,26 +549,30 @@ paths:
               example:
                 error:
                   code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  message: 'email: value is not a valid email address'
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`INVALID_TOKEN`, `INVALID_RECOVERY_CODE`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: INVALID_TOKEN
+                  message: Invalid or expired token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -569,6 +584,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /auth/totp-disable:
     post:
       tags:
@@ -589,7 +609,7 @@ paths:
             application/json:
               schema: {}
         '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          description: Bad request (`VALIDATION_ERROR`, `USER_NOT_FOUND`, `TOTP_NOT_SETUP`)
           content:
             application/json:
               schema:
@@ -597,26 +617,30 @@ paths:
               example:
                 error:
                   code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  message: 'email: value is not a valid email address'
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`INVALID_TOKEN`, `INVALID_RECOVERY_CODE`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: INVALID_TOKEN
+                  message: Invalid or expired token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -628,19 +652,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /auth/device-challenge:
     post:
       tags:
       - fingerprint
       summary: Fingerprint Device Challenge
-      description: Start device challenge flow for provided fingerprint and email.
+      description: Device login with fingerprint/email, authenticated by X-Api-Key.
       operationId: fingerprint_device_challenge_api_v1_auth_device_challenge_post
+      parameters:
+      - name: X-Api-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Api-Key
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/FingerprintChallengeRequest'
-        required: true
       responses:
         '200':
           description: Successful Response
@@ -649,7 +687,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/FingerprintChallengeResponse'
         '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          description: Bad request (`VALIDATION_ERROR`)
           content:
             application/json:
               schema:
@@ -657,26 +695,41 @@ paths:
               example:
                 error:
                   code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  message: 'email: value is not a valid email address'
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`API_KEY_REQUIRED`, `INVALID_API_KEY`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+              example:
+                error:
+                  code: API_KEY_REQUIRED
+                  message: Missing X-Api-Key header.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '404':
+          description: Not found (`DEVICE_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: DEVICE_NOT_FOUND
+                  message: Device not found.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -688,79 +741,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /auth/device-verify:
-    post:
-      tags:
-      - fingerprint
-      summary: Fingerprint Device Verify
-      description: Verify signed challenge for device and return auth token.
-      operationId: fingerprint_device_verify_api_v1_auth_device_verify_post
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/FingerprintVerifyRequest'
-        required: true
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/FingerprintVerifyResponse'
-        '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
               example:
                 error:
-                  code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  code: SERVER_ERROR
+                  message: Internal server error.
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
-        '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '429':
-          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          headers:
-            X-Request-Id:
-              schema:
-                type: string
-                format: uuid
-        '500':
-          description: Internal server error (`SERVER_ERROR`)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - ApiKey: []
   /auth/device-register:
     post:
       tags:
       - fingerprint
       summary: Fingerprint Device Register
-      description: Register a new trusted device and return challenge payload.
+      description: 'Register trusted device. SPA client key requires Bearer matching user_id.
+
+        User composite key may be used without Bearer.'
       operationId: fingerprint_device_register_api_v1_auth_device_register_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Api-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Api-Key
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/FingerprintRegisterRequest'
-        required: true
       responses:
         '200':
           description: Successful Response
@@ -769,7 +788,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/FingerprintRegisterResponse'
         '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          description: Bad request (`VALIDATION_ERROR`, `INVALID_ID`)
           content:
             application/json:
               schema:
@@ -777,26 +796,63 @@ paths:
               example:
                 error:
                   code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  message: 'email: value is not a valid email address'
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`API_KEY_REQUIRED`, `INVALID_API_KEY`, `UNAUTHORIZED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: API_KEY_REQUIRED
+                  message: Missing X-Api-Key header.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '403':
+          description: Forbidden (`FORBIDDEN`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: You do not have permission to access this resource.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '404':
+          description: Not found (`KEY_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: KEY_NOT_FOUND
+                  message: Key not found or already revoked.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          description: Conflict (`USER_ALREADY_EXISTS`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_ALREADY_EXISTS
+                  message: User with this email already exists.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -808,20 +864,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+      security:
+      - ApiKey: []
   /auth/devices:
     get:
       tags:
       - fingerprint
       summary: Fingerprint Device List
-      description: List trusted devices for current authenticated user.
       operationId: fingerprint_device_list_api_v1_auth_devices_get
+      security:
+      - ApiKey: []
+        BearerAuth: []
       parameters:
-      - name: authorization
+      - name: X-Api-Key
         in: header
-        required: true
+        required: false
         schema:
-          type: string
-          title: Authorization
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Api-Key
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
       responses:
         '200':
           description: Successful Response
@@ -829,35 +904,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FingerprintGetDevicesResponse'
-        '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`, `API_KEY_REQUIRED`, `INVALID_API_KEY`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
               example:
                 error:
-                  code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  code: UNAUTHORIZED
+                  message: Missing access token.
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
-        '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: You do not have permission to access this resource.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -869,13 +948,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /auth/devices/{devices_id}:
     delete:
       tags:
       - fingerprint
       summary: Fingerprint Device Delete
-      description: Delete trusted device by id for current authenticated user.
       operationId: fingerprint_device_delete_api_v1_auth_devices__devices_id__delete
+      security:
+      - ApiKey: []
+        BearerAuth: []
       parameters:
       - name: devices_id
         in: path
@@ -884,12 +970,22 @@ paths:
           type: string
           format: uuid
           title: Devices Id
-      - name: authorization
+      - name: X-Api-Key
         in: header
-        required: true
+        required: false
         schema:
-          type: string
-          title: Authorization
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Api-Key
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
       responses:
         '200':
           description: Successful Response
@@ -898,7 +994,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/FingerprintDeviceDeleteResponse'
         '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          description: Bad request (`VALIDATION_ERROR`)
           content:
             application/json:
               schema:
@@ -906,38 +1002,52 @@ paths:
               example:
                 error:
                   code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  message: 'email: value is not a valid email address'
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`, `API_KEY_REQUIRED`, `INVALID_API_KEY`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: You do not have permission to access this resource.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '404':
-          description: Not found
+          description: Not found (`DEVICE_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: DEVICE_NOT_FOUND
+                  message: Device not found.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -949,32 +1059,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /public/device-challenge:
     post:
       tags:
       - public-fingerprint
       summary: Public Device Challenge
-      description: 'Start external device challenge flow.
-
-        Requires X-Api-Key-Id + X-Api-Key-Secret headers.'
       operationId: public_device_challenge_api_v1_public_device_challenge_post
       parameters:
-      - name: X-Api-Key-Id
+      - name: X-Api-Key
         in: header
         required: false
         schema:
           anyOf:
           - type: string
           - type: 'null'
-          title: X-Api-Key-Id
-      - name: X-Api-Key-Secret
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: X-Api-Key-Secret
+          title: X-Api-Key
       requestBody:
         required: true
         content:
@@ -989,7 +1093,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/FingerprintChallengeResponse'
         '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          description: Bad request (`VALIDATION_ERROR`)
           content:
             application/json:
               schema:
@@ -997,26 +1101,41 @@ paths:
               example:
                 error:
                   code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  message: 'email: value is not a valid email address'
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`API_KEY_REQUIRED`, `INVALID_API_KEY`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: API_KEY_REQUIRED
+                  message: Missing X-Api-Key header.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '404':
-          description: Not found
+          description: Not found (`DEVICE_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: DEVICE_NOT_FOUND
+                  message: Device not found.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -1028,119 +1147,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-      security:
-      - ApiKeySecret: []
-      - ApiKeySecret: []
-        ApiKeyId: []
-  /public/device-verify:
-    post:
-      tags:
-      - public-fingerprint
-      summary: Public Device Verify
-      description: 'Verify external signed challenge for device.
-
-        Requires X-Api-Key-Id + X-Api-Key-Secret headers.'
-      operationId: public_device_verify_api_v1_public_device_verify_post
-      parameters:
-      - name: X-Api-Key-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: X-Api-Key-Id
-      - name: X-Api-Key-Secret
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: X-Api-Key-Secret
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/FingerprintVerifyRequest'
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/FingerprintVerifyResponse'
-        '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
               example:
                 error:
-                  code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  code: SERVER_ERROR
+                  message: Internal server error.
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
-        '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '429':
-          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          headers:
-            X-Request-Id:
-              schema:
-                type: string
-                format: uuid
-        '500':
-          description: Internal server error (`SERVER_ERROR`)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
       security:
-      - ApiKeySecret: []
-      - ApiKeySecret: []
-        ApiKeyId: []
+      - ApiKey: []
   /public/device-register:
     post:
       tags:
       - public-fingerprint
       summary: Public Device Register
-      description: 'Register external trusted device.
-
-        Requires X-Api-Key-Id + X-Api-Key-Secret headers.'
       operationId: public_device_register_api_v1_public_device_register_post
       parameters:
-      - name: X-Api-Key-Id
+      - name: authorization
         in: header
         required: false
         schema:
           anyOf:
           - type: string
           - type: 'null'
-          title: X-Api-Key-Id
-      - name: X-Api-Key-Secret
+          title: Authorization
+      - name: X-Api-Key
         in: header
         required: false
         schema:
           anyOf:
           - type: string
           - type: 'null'
-          title: X-Api-Key-Secret
+          title: X-Api-Key
       requestBody:
         required: true
         content:
@@ -1155,7 +1191,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/FingerprintRegisterResponse'
         '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          description: Bad request (`VALIDATION_ERROR`, `INVALID_ID`)
           content:
             application/json:
               schema:
@@ -1163,26 +1199,63 @@ paths:
               example:
                 error:
                   code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  message: 'email: value is not a valid email address'
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`API_KEY_REQUIRED`, `INVALID_API_KEY`, `UNAUTHORIZED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: API_KEY_REQUIRED
+                  message: Missing X-Api-Key header.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '403':
+          description: Forbidden (`FORBIDDEN`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: You do not have permission to access this resource.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '404':
-          description: Not found
+          description: Not found (`KEY_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: KEY_NOT_FOUND
+                  message: Key not found or already revoked.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '409':
+          description: Conflict (`USER_ALREADY_EXISTS`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_ALREADY_EXISTS
+                  message: User with this email already exists.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -1194,10 +1267,206 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
       security:
-      - ApiKeySecret: []
-      - ApiKeySecret: []
-        ApiKeyId: []
+      - ApiKey: []
+  /public/devices:
+    get:
+      tags:
+      - public-fingerprint
+      summary: Public Device List
+      operationId: public_device_list_api_v1_public_devices_get
+      security:
+      - ApiKey: []
+        BearerAuth: []
+      parameters:
+      - name: X-Api-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Api-Key
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FingerprintGetDevicesResponse'
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`, `API_KEY_REQUIRED`, `INVALID_API_KEY`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: You do not have permission to access this resource.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+  /public/devices/{devices_id}:
+    delete:
+      tags:
+      - public-fingerprint
+      summary: Public Device Delete
+      operationId: public_device_delete_api_v1_public_devices__devices_id__delete
+      security:
+      - ApiKey: []
+        BearerAuth: []
+      parameters:
+      - name: devices_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Devices Id
+      - name: X-Api-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Api-Key
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FingerprintDeviceDeleteResponse'
+        '400':
+          description: Bad request (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'email: value is not a valid email address'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`, `API_KEY_REQUIRED`, `INVALID_API_KEY`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: You do not have permission to access this resource.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '404':
+          description: Not found (`DEVICE_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: DEVICE_NOT_FOUND
+                  message: Device not found.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /me:
     get:
       tags:
@@ -1223,47 +1492,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MeResponse'
-        '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
               example:
                 error:
-                  code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  code: UNAUTHORIZED
+                  message: Missing access token.
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
-        '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          description: Forbidden (`USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_BANNED
+                  message: User is temporarily banned.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -1275,6 +1536,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /me/password:
     post:
       tags:
@@ -1303,7 +1569,7 @@ paths:
         '204':
           description: Successful Response
         '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          description: Bad request (`VALIDATION_ERROR`, `PASSWORD_REUSE`)
           content:
             application/json:
               schema:
@@ -1311,38 +1577,41 @@ paths:
               example:
                 error:
                   code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  message: 'email: value is not a valid email address'
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`, `INVALID_CREDENTIALS`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          description: Forbidden (`USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_BANNED
+                  message: User is temporarily banned.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -1354,6 +1623,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /me/avatar:
     post:
       tags:
@@ -1380,19 +1654,29 @@ paths:
               $ref: '#/components/schemas/Body_upload_avatar_api_v1_me_avatar_post'
       responses:
         '204':
-          description: Avatar uploaded and replaced.
+          description: Successful Response
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          description: Forbidden (`USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_BANNED
+                  message: User is temporarily banned.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '413':
           description: Payload too large (`PAYLOAD_TOO_LARGE`)
           content:
@@ -1421,6 +1705,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -1432,6 +1721,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
     get:
       tags:
       - me
@@ -1454,41 +1748,57 @@ paths:
           description: Avatar image stream.
           content:
             image/jpeg:
-              schema:
+              schema: &id001
                 type: string
                 format: binary
             image/png:
-              schema:
-                type: string
-                format: binary
+              schema: *id001
             image/webp:
-              schema:
-                type: string
-                format: binary
+              schema: *id001
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          description: Forbidden (`USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_BANNED
+                  message: User is temporarily banned.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '404':
-          description: Avatar not found (`AVATAR_NOT_FOUND`).
+          description: Not found (`AVATAR_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: AVATAR_NOT_FOUND
+                  message: Avatar not found.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -1500,6 +1810,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
     delete:
       tags:
       - me
@@ -1519,31 +1834,51 @@ paths:
           title: Authicer Access
       responses:
         '204':
-          description: Avatar deleted.
+          description: Successful Response
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          description: Forbidden (`USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_BANNED
+                  message: User is temporarily banned.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '404':
-          description: Avatar not found (`AVATAR_NOT_FOUND`).
+          description: Not found (`AVATAR_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: AVATAR_NOT_FOUND
+                  message: Avatar not found.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -1555,6 +1890,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /me/sessions:
     get:
       tags:
@@ -1579,47 +1919,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SessionsListResponse'
-        '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
               example:
                 error:
-                  code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  code: UNAUTHORIZED
+                  message: Missing access token.
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
-        '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          description: Forbidden (`USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_BANNED
+                  message: User is temporarily banned.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -1631,6 +1963,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /me/sessions/{session_id}/revoke:
     post:
       tags:
@@ -1663,7 +2000,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/SessionRevokeResponse'
         '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          description: Bad request (`VALIDATION_ERROR`)
           content:
             application/json:
               schema:
@@ -1671,38 +2008,52 @@ paths:
               example:
                 error:
                   code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  message: 'email: value is not a valid email address'
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          description: Forbidden (`USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_BANNED
+                  message: User is temporarily banned.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '404':
-          description: Not found
+          description: Not found (`SESSION_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SESSION_NOT_FOUND
+                  message: Session not found.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -1714,6 +2065,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /me/documents:
     post:
       tags:
@@ -1746,23 +2102,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/DocumentUploadResponse'
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          description: Forbidden (`USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_BANNED
+                  message: User is temporarily banned.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -1774,6 +2145,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
     get:
       tags:
       - me
@@ -1798,23 +2174,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/DocumentsListResponse'
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          description: Forbidden (`USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_BANNED
+                  message: User is temporarily banned.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -1826,6 +2217,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /me/documents/{document_id}:
     get:
       tags:
@@ -1858,29 +2254,49 @@ paths:
                 type: string
                 format: binary
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          description: Forbidden (`USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_BANNED
+                  message: User is temporarily banned.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '404':
-          description: Document not found (`DOCUMENT_NOT_FOUND`).
+          description: Not found (`DOCUMENT_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: DOCUMENT_NOT_FOUND
+                  message: Document not found.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -1892,6 +2308,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
     delete:
       tags:
       - me
@@ -1916,31 +2337,51 @@ paths:
           title: Authicer Access
       responses:
         '204':
-          description: Document deleted.
+          description: Successful Response
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          description: Forbidden (`USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_BANNED
+                  message: User is temporarily banned.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '404':
-          description: Document not found (`DOCUMENT_NOT_FOUND`).
+          description: Not found (`DOCUMENT_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: DOCUMENT_NOT_FOUND
+                  message: Document not found.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -1952,6 +2393,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /me/api-keys:
     get:
       tags:
@@ -1974,7 +2420,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/KeysGetResponse'
         '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          description: Bad request (`VALIDATION_ERROR`)
           content:
             application/json:
               schema:
@@ -1982,38 +2428,30 @@ paths:
               example:
                 error:
                   code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  message: 'email: value is not a valid email address'
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`INVALID_AUTH`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: INVALID_AUTH
+                  message: Invalid authorization header.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -2025,11 +2463,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
     post:
       tags:
       - keys
       summary: Keys Create
-      description: Create API key and return one-time secret material.
+      description: Create API key; response body is the full key string (show once).
       operationId: keys_create_api_v1_me_api_keys_post
       parameters:
       - name: authorization
@@ -2052,7 +2495,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/KeysCreateResponse'
         '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          description: Bad request (`VALIDATION_ERROR`, `INVALID_KEY_NAME`)
           content:
             application/json:
               schema:
@@ -2060,38 +2503,30 @@ paths:
               example:
                 error:
                   code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  message: 'email: value is not a valid email address'
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`INVALID_AUTH`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: INVALID_AUTH
+                  message: Invalid authorization header.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -2103,6 +2538,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /me/api-keys/{key_id}:
     delete:
       tags:
@@ -2132,7 +2572,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/KeysDeleteResponse'
         '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          description: Bad request (`VALIDATION_ERROR`)
           content:
             application/json:
               schema:
@@ -2140,38 +2580,41 @@ paths:
               example:
                 error:
                   code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  message: 'email: value is not a valid email address'
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`INVALID_AUTH`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: INVALID_AUTH
+                  message: Invalid authorization header.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '404':
-          description: Not found
+          description: Not found (`KEY_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: KEY_NOT_FOUND
+                  message: Key not found or already revoked.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -2183,15 +2626,29 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /me/oauth-apps:
     get:
       tags:
       - oauth-apps
-      summary: List OAuth IDP applications
-      description: List all OAuth applications registered by the current user.
+      summary: Oauth Apps List
+      description: List OAuth IDP applications owned by the current user.
       operationId: oauth_apps_list_api_v1_me_oauth_apps_get
       security:
       - BearerAuth: []
+      parameters:
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
       responses:
         '200':
           description: Successful Response
@@ -2200,61 +2657,149 @@ paths:
               schema:
                 $ref: '#/components/schemas/OAuthAppsListResponse'
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`)
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '403':
+          description: Forbidden (`USER_BANNED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_BANNED
+                  message: User is temporarily banned.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
         '500':
           description: Internal server error (`SERVER_ERROR`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
     post:
       tags:
       - oauth-apps
-      summary: Register OAuth IDP application
-      description: Create a new OAuth IDP application. `client_secret` is returned exactly once.
+      summary: Oauth Apps Create
+      description: Register a new OAuth IDP application. `client_secret` is returned once.
       operationId: oauth_apps_create_api_v1_me_oauth_apps_post
       security:
       - BearerAuth: []
+      parameters:
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/OAuthAppCreateRequest'
+              $ref: '#/components/schemas/OAuthAppCreateIn'
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OAuthAppCreatedResponse'
+                $ref: '#/components/schemas/OAuthAppCreatedOut'
         '400':
-          description: Bad request / validation
+          description: Bad request (`VALIDATION_ERROR`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'email: value is not a valid email address'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '403':
+          description: Forbidden (`USER_BANNED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_BANNED
+                  message: User is temporarily banned.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
         '500':
-          description: Internal server error
+          description: Internal server error (`SERVER_ERROR`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /me/oauth-apps/{app_id}:
     patch:
       tags:
       - oauth-apps
-      summary: Update OAuth IDP application
+      summary: Oauth Apps Update
       description: Update metadata, redirect URIs, or allowed origins of an owned app.
       operationId: oauth_apps_update_api_v1_me_oauth_apps__app_id__patch
       security:
@@ -2266,12 +2811,21 @@ paths:
         schema:
           type: string
           format: uuid
+          title: App Id
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/OAuthAppUpdateRequest'
+              $ref: '#/components/schemas/OAuthAppUpdateIn'
       responses:
         '200':
           description: Successful Response
@@ -2279,29 +2833,93 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OAuthAppOut'
+        '400':
+          description: Bad request (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'email: value is not a valid email address'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '403':
+          description: Forbidden (`USER_BANNED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_BANNED
+                  message: User is temporarily banned.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '404':
-          description: App not found (`IDP_APP_NOT_FOUND`)
+          description: Not found (`IDP_APP_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: IDP_APP_NOT_FOUND
+                  message: OAuth application not found.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '409':
-          description: App revoked (`IDP_APP_REVOKED`)
+          description: Conflict (`IDP_APP_REVOKED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: IDP_APP_REVOKED
+                  message: OAuth application is revoked.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
     delete:
       tags:
       - oauth-apps
-      summary: Revoke OAuth IDP application
-      description: Soft-revoke the application. `client_secret` stops working immediately.
+      summary: Oauth Apps Revoke
+      description: Soft-revoke an OAuth IDP application (cannot be exchanged anymore).
       operationId: oauth_apps_revoke_api_v1_me_oauth_apps__app_id__delete
       security:
       - BearerAuth: []
@@ -2312,6 +2930,15 @@ paths:
         schema:
           type: string
           format: uuid
+          title: App Id
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
       responses:
         '200':
           description: Successful Response
@@ -2319,24 +2946,83 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OAuthAppActionResponse'
+        '400':
+          description: Bad request (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'email: value is not a valid email address'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '403':
+          description: Forbidden (`USER_BANNED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_BANNED
+                  message: User is temporarily banned.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '404':
-          description: App not found (`IDP_APP_NOT_FOUND`)
+          description: Not found (`IDP_APP_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: IDP_APP_NOT_FOUND
+                  message: OAuth application not found.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /me/oauth-apps/{app_id}/secret/rotate:
     post:
       tags:
       - oauth-apps
-      summary: Rotate OAuth IDP client_secret
-      description: Replace `client_secret`. The previous secret stops working immediately.
+      summary: Oauth Apps Rotate Secret
+      description: Rotate `client_secret`. The new secret is returned once.
       operationId: oauth_apps_rotate_secret_api_v1_me_oauth_apps__app_id__secret_rotate_post
       security:
       - BearerAuth: []
@@ -2347,31 +3033,110 @@ paths:
         schema:
           type: string
           format: uuid
+          title: App Id
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OAuthAppCreatedResponse'
+                $ref: '#/components/schemas/OAuthAppCreatedOut'
+        '400':
+          description: Bad request (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'email: value is not a valid email address'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '403':
+          description: Forbidden (`USER_BANNED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_BANNED
+                  message: User is temporarily banned.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '404':
-          description: App not found
+          description: Not found (`IDP_APP_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: IDP_APP_NOT_FOUND
+                  message: OAuth application not found.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '409':
-          description: App revoked (`IDP_APP_REVOKED`)
+          description: Conflict (`IDP_APP_REVOKED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: IDP_APP_REVOKED
+                  message: OAuth application is revoked.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /idp/apps/{client_id}/public:
     get:
       tags:
       - idp
-      summary: Public OAuth IDP application metadata
-      description: Public metadata used by the consent page (name, description, homepage).
+      summary: Idp App Public
+      description: Public metadata about a registered OAuth IDP application.
       operationId: idp_app_public_api_v1_idp_apps__client_id__public_get
       parameters:
       - name: client_id
@@ -2379,172 +3144,352 @@ paths:
         required: true
         schema:
           type: string
+          title: Client Id
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IdpAppPublic'
+                $ref: '#/components/schemas/IdpAppPublicOut'
         '400':
-          description: Unknown `client_id` (`IDP_INVALID_CLIENT`)
+          description: Bad request (`IDP_INVALID_CLIENT`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: IDP_INVALID_CLIENT
+                  message: Unknown client_id.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '403':
-          description: App revoked (`IDP_APP_REVOKED`)
+          description: Forbidden (`IDP_APP_REVOKED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: IDP_APP_REVOKED
+                  message: OAuth application is revoked.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /idp/authorize:
     post:
       tags:
       - idp
-      summary: Begin OAuth IDP redirect flow
-      description: |
-        Called by Authicer SPA on the consent page to validate `client_id`,
-        `redirect_uri`, and `intent`, and reserve a short-lived `request_id`
-        that the SPA will finalize via `/idp/consent`.
+      summary: Idp Authorize
+      description: 'Begin an IDP redirect-flow request. Returns a short-lived `request_id`.
+
+
+        Called by the Authicer SPA on the consent page after parsing the URL params
+
+        sent by App B.'
       operationId: idp_authorize_api_v1_idp_authorize_post
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/IdpAuthorizeRequest'
+              $ref: '#/components/schemas/IdpAuthorizeIn'
+        required: true
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IdpAuthorizeResponse'
+                $ref: '#/components/schemas/IdpAuthorizeOut'
         '400':
-          description: |
-            `IDP_INVALID_CLIENT`, `IDP_INVALID_REDIRECT_URI`, `VALIDATION_ERROR`
+          description: Bad request (`VALIDATION_ERROR`, `IDP_INVALID_CLIENT`, `IDP_INVALID_REDIRECT_URI`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'email: value is not a valid email address'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '403':
-          description: App revoked (`IDP_APP_REVOKED`)
+          description: Forbidden (`IDP_APP_REVOKED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: IDP_APP_REVOKED
+                  message: OAuth application is revoked.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /idp/consent:
     post:
       tags:
       - idp
-      summary: Finalize OAuth IDP redirect flow
-      description: |
-        Collects user fingerprint, finalizes the draft authorization code
-        and returns the absolute redirect URL pointing back to App B with
-        a one-time `code` and the original `state`.
+      summary: Idp Consent
+      description: 'Finalize the IDP request: register or verify fingerprint, return redirect URL.'
       operationId: idp_consent_api_v1_idp_consent_post
       security:
       - BearerAuth: []
-      - {}
+      parameters:
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/IdpConsentRequest'
+              $ref: '#/components/schemas/IdpConsentIn'
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IdpConsentResponse'
+                $ref: '#/components/schemas/IdpConsentOut'
         '400':
-          description: |
-            `IDP_CONSENT_DENIED`, `VALIDATION_ERROR`
+          description: Bad request (`VALIDATION_ERROR`, `IDP_CONSENT_DENIED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'email: value is not a valid email address'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '403':
+          description: Forbidden (`IDP_APP_REVOKED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: IDP_APP_REVOKED
+                  message: OAuth application is revoked.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '404':
-          description: Unknown `request_id` (`IDP_INVALID_CODE`)
+          description: Not found (`IDP_INVALID_CODE`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: IDP_INVALID_CODE
+                  message: Authorization code not found.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '409':
-          description: |
-            `IDP_CODE_ALREADY_REDEEMED`
+          description: Conflict (`IDP_CODE_ALREADY_REDEEMED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: IDP_CODE_ALREADY_REDEEMED
+                  message: Authorization code already used.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '410':
-          description: |
-            `IDP_CODE_EXPIRED`
+          description: Gone (`IDP_CODE_EXPIRED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: IDP_CODE_EXPIRED
+                  message: Authorization code expired.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /idp/exchange:
     post:
       tags:
       - idp
-      summary: Exchange one-time `code` for fingerprint result
-      description: |
-        Server-to-server endpoint. App B sends `client_id`, `client_secret`,
-        and the `code` it received via redirect. Returns the result of the
-        register or verify operation. The `code` is single-use.
+      summary: Idp Exchange
+      description: Server-to-server exchange of a one-time `code` for the request result.
       operationId: idp_exchange_api_v1_idp_exchange_post
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/IdpExchangeRequest'
+              $ref: '#/components/schemas/IdpExchangeIn'
+        required: true
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IdpExchangeResponse'
+                $ref: '#/components/schemas/IdpExchangeOut'
         '400':
-          description: |
-            `IDP_INVALID_CODE`, `VALIDATION_ERROR`
+          description: Bad request (`VALIDATION_ERROR`, `IDP_INVALID_CODE`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'email: value is not a valid email address'
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: |
-            `IDP_INVALID_CLIENT`
+          description: Unauthorized (`IDP_INVALID_CLIENT`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: IDP_INVALID_CLIENT
+                  message: Unknown client_id.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '403':
-          description: |
-            `IDP_APP_REVOKED`
+          description: Forbidden (`IDP_APP_REVOKED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: IDP_APP_REVOKED
+                  message: OAuth application is revoked.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '409':
-          description: |
-            `IDP_CODE_ALREADY_REDEEMED`
+          description: Conflict (`IDP_CODE_ALREADY_REDEEMED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: IDP_CODE_ALREADY_REDEEMED
+                  message: Authorization code already used.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '410':
-          description: |
-            `IDP_CODE_EXPIRED`
+          description: Gone (`IDP_CODE_EXPIRED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: IDP_CODE_EXPIRED
+                  message: Authorization code expired.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /admin/users/{target_user_id}/ban:
     post:
       tags:
@@ -2583,7 +3528,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdminUserBanResponse'
         '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          description: Bad request (`VALIDATION_ERROR`, `INVALID_BAN_TIME`)
           content:
             application/json:
               schema:
@@ -2591,38 +3536,63 @@ paths:
               example:
                 error:
                   code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  message: 'email: value is not a valid email address'
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: You do not have permission to access this resource.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '404':
-          description: Not found
+          description: Not found (`TARGET_USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: TARGET_USER_NOT_FOUND
+                  message: Target user not found.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          description: Conflict (`USER_ALREADY_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_ALREADY_BANNED
+                  message: User is already banned.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -2634,6 +3604,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /admin/users/{target_user_id}/unban:
     post:
       tags:
@@ -2672,7 +3647,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdminUserBanResponse'
         '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          description: Bad request (`VALIDATION_ERROR`)
           content:
             application/json:
               schema:
@@ -2680,38 +3655,63 @@ paths:
               example:
                 error:
                   code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  message: 'email: value is not a valid email address'
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: You do not have permission to access this resource.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '404':
-          description: Not found
+          description: Not found (`TARGET_USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: TARGET_USER_NOT_FOUND
+                  message: Target user not found.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
+          description: Conflict (`USER_ALREADY_ACTIVE`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: USER_ALREADY_ACTIVE
+                  message: User is already active.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -2723,6 +3723,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /admin/users/{target_user_id}/change_right:
     post:
       tags:
@@ -2761,7 +3766,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdminUserBanResponse'
         '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          description: Bad request (`VALIDATION_ERROR`)
           content:
             application/json:
               schema:
@@ -2769,38 +3774,52 @@ paths:
               example:
                 error:
                   code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  message: 'email: value is not a valid email address'
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: You do not have permission to access this resource.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '404':
-          description: Not found
+          description: Not found (`TARGET_USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: TARGET_USER_NOT_FOUND
+                  message: Target user not found.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -2812,6 +3831,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /admin/users/{target_user_id}:
     delete:
       tags:
@@ -2843,47 +3867,50 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminUserDeleteResponse'
-        '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
               example:
                 error:
-                  code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  code: UNAUTHORIZED
+                  message: Missing access token.
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
-        '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: You do not have permission to access this resource.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '404':
-          description: Not found
+          description: Not found (`TARGET_USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: TARGET_USER_NOT_FOUND
+                  message: Target user not found.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -2895,6 +3922,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /admin/users:
     get:
       tags:
@@ -2920,47 +3952,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminUserGetResponse'
-        '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
               example:
                 error:
-                  code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  code: UNAUTHORIZED
+                  message: Missing access token.
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
-        '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: You do not have permission to access this resource.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -2972,6 +3996,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /admin/users/{target_user_id}/sessions/revoke:
     post:
       tags:
@@ -3003,47 +4032,50 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminUserSessionsRevokeResponse'
-        '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
               example:
                 error:
-                  code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  code: UNAUTHORIZED
+                  message: Missing access token.
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
-        '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: You do not have permission to access this resource.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '404':
-          description: Not found
+          description: Not found (`TARGET_USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: TARGET_USER_NOT_FOUND
+                  message: Target user not found.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -3055,6 +4087,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /admin/ip-locations:
     get:
       tags:
@@ -3080,47 +4117,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminIpLocationsResponse'
-        '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
               example:
                 error:
-                  code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  code: UNAUTHORIZED
+                  message: Missing access token.
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
-        '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: You do not have permission to access this resource.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -3132,6 +4161,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /admin/incidents:
     get:
       tags:
@@ -3191,7 +4225,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdminIncidentsResponse'
         '400':
-          description: Bad request / validation (`VALIDATION_ERROR`, `INVALID_*`, …)
+          description: Bad request (`VALIDATION_ERROR`, `INVALID_USER_ID`)
           content:
             application/json:
               schema:
@@ -3199,38 +4233,41 @@ paths:
               example:
                 error:
                   code: VALIDATION_ERROR
-                  message: 'password: Password must contain at least one digit'
+                  message: 'email: value is not a valid email address'
                   requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '401':
-          description: Unauthorized (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, …)
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '403':
-          description: Forbidden (`FORBIDDEN`, `USER_BANNED`, …)
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Conflict (`USER_ALREADY_EXISTS`, `TOTP_ALREADY_SETUP`, …)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: You do not have permission to access this resource.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
         '429':
           description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
           headers:
             X-Request-Id:
               schema:
@@ -3242,6 +4279,187 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+  /admin/api-keys:
+    get:
+      tags:
+      - admin
+      summary: Get Api Keys
+      description: List all API keys registered in the system.
+      operationId: get_api_keys_api_v1_admin_api_keys_get
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminApiKeysResponse'
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: You do not have permission to access this resource.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+  /admin/api-keys/{key_id}:
+    delete:
+      tags:
+      - admin
+      summary: Delete Api Key
+      description: Delete (revoke) an API key by its ID.
+      operationId: delete_api_key_api_v1_admin_api_keys__key_id__delete
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: key_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Key Id
+      - name: authicer_access
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authicer Access
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminApiKeyDeleteResponse'
+        '400':
+          description: Bad request (`INVALID_KEY_ID`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: INVALID_KEY_ID
+                  message: Invalid API key ID format.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '401':
+          description: Unauthorized (`UNAUTHORIZED`, `INVALID_TOKEN`, `USER_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing access token.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '403':
+          description: Forbidden (`FORBIDDEN`, `USER_BANNED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: You do not have permission to access this resource.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '404':
+          description: Not found (`API_KEY_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: API_KEY_NOT_FOUND
+                  message: API key not found.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+        '429':
+          description: Rate limit exceeded (`RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many requests. Please retry later.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal server error (`SERVER_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
   /health:
     get:
       summary: Health
@@ -3263,8 +4481,72 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SERVER_ERROR
+                  message: Internal server error.
+                  requestId: 0192a1b2-c3d4-7e8f-9abc-def012345678
 components:
   schemas:
+    AdminApiKeyDeleteResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        message:
+          type: string
+          title: Message
+      type: object
+      required:
+      - status
+      - message
+      title: AdminApiKeyDeleteResponse
+    AdminApiKeyOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        name:
+          type: string
+          title: Name
+        key:
+          type: string
+          title: Key
+        created_at:
+          type: string
+          title: Created At
+        last_used_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Last Used At
+        is_active:
+          type: boolean
+          title: Is Active
+        email:
+          type: string
+          title: Email
+      type: object
+      required:
+      - id
+      - name
+      - key
+      - created_at
+      - last_used_at
+      - is_active
+      - email
+      title: AdminApiKeyOut
+    AdminApiKeysResponse:
+      properties:
+        api_keys:
+          items:
+            $ref: '#/components/schemas/AdminApiKeyOut'
+          type: array
+          title: Api Keys
+      type: object
+      required:
+      - api_keys
+      title: AdminApiKeysResponse
     AdminIncidentOut:
       properties:
         id:
@@ -3471,9 +4753,12 @@ components:
         name:
           type: string
           title: Name
-        public_key:
+        public_id:
           type: string
-          title: Public Key
+          title: Public Id
+        secret_hint:
+          type: string
+          title: Secret Hint
         created_at:
           type: string
           format: date-time
@@ -3488,7 +4773,8 @@ components:
       required:
       - id
       - name
-      - public_key
+      - public_id
+      - secret_hint
       - created_at
       - last_used_at
       title: ApiKeyOut
@@ -3616,18 +4902,6 @@ components:
       - status
       - documents
       title: DocumentsListResponse
-    DocumentUploadResponse:
-      properties:
-        status:
-          type: string
-          title: Status
-        document:
-          $ref: '#/components/schemas/DocumentOut'
-      type: object
-      required:
-      - status
-      - document
-      title: DocumentUploadResponse
     FingerprintChallengeRequest:
       properties:
         app_id:
@@ -3639,11 +4913,15 @@ components:
         fingerprint:
           type: string
           title: Fingerprint
+        ip_address:
+          type: string
+          title: Ip Address
       type: object
       required:
       - app_id
       - email
       - fingerprint
+      - ip_address
       title: FingerprintChallengeRequest
     FingerprintChallengeResponse:
       properties:
@@ -3709,15 +4987,14 @@ components:
           type: string
           title: Fingerprint
         key_id:
-          anyOf:
-          - type: string
-          - type: 'null'
+          type: string
           title: Key Id
       type: object
       required:
       - user_id
       - app_id
       - fingerprint
+      - key_id
       title: FingerprintRegisterRequest
     FingerprintRegisterResponse:
       properties:
@@ -3739,38 +5016,6 @@ components:
       required:
       - status
       title: FingerprintRegisterResponse
-    FingerprintVerifyRequest:
-      properties:
-        device_id:
-          type: string
-          title: Device Id
-        signature:
-          type: string
-          title: Signature
-        key_id:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Key Id
-      type: object
-      required:
-      - device_id
-      - signature
-      title: FingerprintVerifyRequest
-    FingerprintVerifyResponse:
-      properties:
-        status:
-          type: string
-          title: Status
-        token:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Token
-      type: object
-      required:
-      - status
-      title: FingerprintVerifyResponse
     HTTPValidationError:
       properties:
         detail:
@@ -3780,6 +5025,202 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
+    IdpAppPublicOut:
+      properties:
+        client_id:
+          type: string
+          title: Client Id
+        name:
+          type: string
+          title: Name
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        homepage_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Homepage Url
+      type: object
+      required:
+      - client_id
+      - name
+      - description
+      - homepage_url
+      title: IdpAppPublicOut
+      description: Public metadata about a registered app shown on the consent page.
+    IdpAuthorizeIn:
+      properties:
+        client_id:
+          type: string
+          maxLength: 64
+          minLength: 8
+          title: Client Id
+        redirect_uri:
+          type: string
+          maxLength: 2048
+          minLength: 1
+          title: Redirect Uri
+        login:
+          type: string
+          maxLength: 320
+          minLength: 1
+          title: Login
+        intent:
+          type: string
+          enum:
+          - register
+          - verify
+          title: Intent
+        state:
+          anyOf:
+          - type: string
+            maxLength: 512
+          - type: 'null'
+          title: State
+      type: object
+      required:
+      - client_id
+      - redirect_uri
+      - login
+      - intent
+      title: IdpAuthorizeIn
+    IdpAuthorizeOut:
+      properties:
+        status:
+          type: string
+          title: Status
+        request_id:
+          type: string
+          format: uuid
+          title: Request Id
+        intent:
+          type: string
+          enum:
+          - register
+          - verify
+          title: Intent
+        external_login:
+          type: string
+          title: External Login
+        app:
+          $ref: '#/components/schemas/IdpAppPublicOut'
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+      type: object
+      required:
+      - status
+      - request_id
+      - intent
+      - external_login
+      - app
+      - expires_at
+      title: IdpAuthorizeOut
+      description: 'Response to /idp/authorize: SPA receives a short-lived request_id.'
+    IdpConsentIn:
+      properties:
+        request_id:
+          type: string
+          format: uuid
+          title: Request Id
+        fingerprint:
+          type: string
+          maxLength: 2048
+          minLength: 4
+          title: Fingerprint
+        consent:
+          type: boolean
+          title: Consent
+          default: true
+        link_to_account:
+          type: boolean
+          title: Link To Account
+          default: false
+      type: object
+      required:
+      - request_id
+      - fingerprint
+      title: IdpConsentIn
+    IdpConsentOut:
+      properties:
+        status:
+          type: string
+          title: Status
+        redirect_url:
+          type: string
+          title: Redirect Url
+      type: object
+      required:
+      - status
+      - redirect_url
+      title: IdpConsentOut
+    IdpExchangeIn:
+      properties:
+        client_id:
+          type: string
+          maxLength: 64
+          minLength: 8
+          title: Client Id
+        client_secret:
+          type: string
+          maxLength: 256
+          minLength: 8
+          title: Client Secret
+        code:
+          type: string
+          maxLength: 256
+          minLength: 8
+          title: Code
+      type: object
+      required:
+      - client_id
+      - client_secret
+      - code
+      title: IdpExchangeIn
+    IdpExchangeOut:
+      properties:
+        status:
+          type: string
+          title: Status
+        kind:
+          type: string
+          enum:
+          - register
+          - verify
+          title: Kind
+        client_id:
+          type: string
+          title: Client Id
+        external_login:
+          type: string
+          title: External Login
+        verified:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Verified
+        device_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Device Id
+        fingerprint_registered:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Fingerprint Registered
+      type: object
+      required:
+      - status
+      - kind
+      - client_id
+      - external_login
+      title: IdpExchangeOut
     KeysCreateRequest:
       properties:
         name:
@@ -3794,16 +5235,13 @@ components:
         status:
           type: string
           title: Status
-        key:
-          $ref: '#/components/schemas/ApiKeyOut'
-        secret_key:
+        api_key:
           type: string
-          title: Secret Key
+          title: Api Key
       type: object
       required:
       - status
-      - key
-      - secret_key
+      - api_key
       title: KeysCreateResponse
     KeysDeleteResponse:
       properties:
@@ -3844,10 +5282,14 @@ components:
           maxLength: 128
           minLength: 1
           title: Password
+        ip_address:
+          type: string
+          title: Ip Address
       type: object
       required:
       - email
       - password
+      - ip_address
       title: LoginRequest
     LoginResponse:
       properties:
@@ -3894,6 +5336,201 @@ components:
       - two_factor_enabled
       - avatar_url
       title: MeResponse
+    OAuthAppActionResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        message:
+          type: string
+          title: Message
+      type: object
+      required:
+      - status
+      - message
+      title: OAuthAppActionResponse
+    OAuthAppCreateIn:
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Name
+        description:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Description
+        homepage_url:
+          anyOf:
+          - type: string
+            maxLength: 2083
+            minLength: 1
+            format: uri
+          - type: 'null'
+          title: Homepage Url
+        redirect_uris:
+          items:
+            type: string
+            maxLength: 2083
+            minLength: 1
+            format: uri
+          type: array
+          maxItems: 10
+          minItems: 1
+          title: Redirect Uris
+        allowed_origins:
+          items:
+            type: string
+            maxLength: 2083
+            minLength: 1
+            format: uri
+          type: array
+          maxItems: 10
+          title: Allowed Origins
+      type: object
+      required:
+      - name
+      - redirect_uris
+      title: OAuthAppCreateIn
+    OAuthAppCreatedOut:
+      properties:
+        status:
+          type: string
+          title: Status
+        app:
+          $ref: '#/components/schemas/OAuthAppOut'
+        client_secret:
+          type: string
+          title: Client Secret
+      type: object
+      required:
+      - status
+      - app
+      - client_secret
+      title: OAuthAppCreatedOut
+    OAuthAppOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        client_id:
+          type: string
+          title: Client Id
+        name:
+          type: string
+          title: Name
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        homepage_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Homepage Url
+        redirect_uris:
+          items:
+            type: string
+          type: array
+          title: Redirect Uris
+        allowed_origins:
+          items:
+            type: string
+          type: array
+          title: Allowed Origins
+        client_secret_hint:
+          type: string
+          title: Client Secret Hint
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        revoked_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Revoked At
+      type: object
+      required:
+      - id
+      - client_id
+      - name
+      - description
+      - homepage_url
+      - redirect_uris
+      - allowed_origins
+      - client_secret_hint
+      - created_at
+      - revoked_at
+      title: OAuthAppOut
+    OAuthAppUpdateIn:
+      properties:
+        name:
+          anyOf:
+          - type: string
+            maxLength: 120
+            minLength: 1
+          - type: 'null'
+          title: Name
+        description:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Description
+        homepage_url:
+          anyOf:
+          - type: string
+            maxLength: 2083
+            minLength: 1
+            format: uri
+          - type: 'null'
+          title: Homepage Url
+        redirect_uris:
+          anyOf:
+          - items:
+              type: string
+              maxLength: 2083
+              minLength: 1
+              format: uri
+            type: array
+            maxItems: 10
+            minItems: 1
+          - type: 'null'
+          title: Redirect Uris
+        allowed_origins:
+          anyOf:
+          - items:
+              type: string
+              maxLength: 2083
+              minLength: 1
+              format: uri
+            type: array
+            maxItems: 10
+          - type: 'null'
+          title: Allowed Origins
+      type: object
+      title: OAuthAppUpdateIn
+    OAuthAppsListResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        apps:
+          items:
+            $ref: '#/components/schemas/OAuthAppOut'
+          type: array
+          title: Apps
+      type: object
+      required:
+      - status
+      - apps
+      title: OAuthAppsListResponse
     RegisterRequest:
       properties:
         email:
@@ -3905,10 +5542,14 @@ components:
           maxLength: 128
           minLength: 8
           title: Password
+        ip_address:
+          type: string
+          title: Ip Address
       type: object
       required:
       - email
       - password
+      - ip_address
       title: RegisterRequest
     RegisterResponse:
       properties:
@@ -4210,329 +5851,32 @@ components:
       properties:
         error:
           $ref: '#/components/schemas/ErrorBody'
-    OAuthAppOut:
-      type: object
-      required:
-      - id
-      - client_id
-      - name
-      - description
-      - homepage_url
-      - redirect_uris
-      - allowed_origins
-      - client_secret_hint
-      - created_at
-      - revoked_at
-      properties:
-        id:
-          type: string
-          format: uuid
-        client_id:
-          type: string
-          example: app_2f9e4c8a1b6d7e90
-        name:
-          type: string
-        description:
-          anyOf:
-          - type: string
-          - type: 'null'
-        homepage_url:
-          anyOf:
-          - type: string
-            format: uri
-          - type: 'null'
-        redirect_uris:
-          type: array
-          items:
-            type: string
-            format: uri
-        allowed_origins:
-          type: array
-          items:
-            type: string
-            format: uri
-        client_secret_hint:
-          type: string
-          example: 9af2
-        created_at:
-          type: string
-          format: date-time
-        revoked_at:
-          anyOf:
-          - type: string
-            format: date-time
-          - type: 'null'
-    OAuthAppsListResponse:
+    DocumentUploadResponse:
       type: object
       required:
       - status
-      - apps
+      - document
       properties:
         status:
           type: string
-        apps:
-          type: array
-          items:
-            $ref: '#/components/schemas/OAuthAppOut'
-    OAuthAppCreateRequest:
-      type: object
-      required:
-      - name
-      - redirect_uris
-      properties:
-        name:
-          type: string
-          maxLength: 120
-        description:
-          anyOf:
-          - type: string
-            maxLength: 2000
-          - type: 'null'
-        homepage_url:
-          anyOf:
-          - type: string
-            format: uri
-          - type: 'null'
-        redirect_uris:
-          type: array
-          minItems: 1
-          maxItems: 10
-          items:
-            type: string
-            format: uri
-        allowed_origins:
-          type: array
-          maxItems: 10
-          items:
-            type: string
-            format: uri
-    OAuthAppUpdateRequest:
-      type: object
-      properties:
-        name:
-          type: string
-          maxLength: 120
-        description:
-          anyOf:
-          - type: string
-            maxLength: 2000
-          - type: 'null'
-        homepage_url:
-          anyOf:
-          - type: string
-            format: uri
-          - type: 'null'
-        redirect_uris:
-          type: array
-          minItems: 1
-          maxItems: 10
-          items:
-            type: string
-            format: uri
-        allowed_origins:
-          type: array
-          maxItems: 10
-          items:
-            type: string
-            format: uri
-    OAuthAppCreatedResponse:
-      type: object
-      required:
-      - status
-      - app
-      - client_secret
-      properties:
-        status:
-          type: string
-        app:
-          $ref: '#/components/schemas/OAuthAppOut'
-        client_secret:
-          type: string
-          description: Full client_secret. Shown exactly once at creation/rotation.
-    OAuthAppActionResponse:
-      type: object
-      required:
-      - status
-      - message
-      properties:
-        status:
-          type: string
-        message:
-          type: string
-    IdpAppPublic:
-      type: object
-      required:
-      - client_id
-      - name
-      - description
-      - homepage_url
-      properties:
-        client_id:
-          type: string
-        name:
-          type: string
-        description:
-          anyOf:
-          - type: string
-          - type: 'null'
-        homepage_url:
-          anyOf:
-          - type: string
-            format: uri
-          - type: 'null'
-    IdpAuthorizeRequest:
-      type: object
-      required:
-      - client_id
-      - redirect_uri
-      - login
-      - intent
-      properties:
-        client_id:
-          type: string
-          minLength: 8
-          maxLength: 64
-        redirect_uri:
-          type: string
-          minLength: 1
-          maxLength: 2048
-        login:
-          type: string
-          minLength: 1
-          maxLength: 320
-        intent:
-          type: string
-          enum:
-          - register
-          - verify
-        state:
-          anyOf:
-          - type: string
-            maxLength: 512
-          - type: 'null'
-    IdpAuthorizeResponse:
-      type: object
-      required:
-      - status
-      - request_id
-      - intent
-      - external_login
-      - app
-      - expires_at
-      properties:
-        status:
-          type: string
-        request_id:
-          type: string
-          format: uuid
-        intent:
-          type: string
-          enum:
-          - register
-          - verify
-        external_login:
-          type: string
-        app:
-          $ref: '#/components/schemas/IdpAppPublic'
-        expires_at:
-          type: string
-          format: date-time
-    IdpConsentRequest:
-      type: object
-      required:
-      - request_id
-      - fingerprint
-      properties:
-        request_id:
-          type: string
-          format: uuid
-        fingerprint:
-          type: string
-          minLength: 4
-          maxLength: 2048
-        consent:
-          type: boolean
-          default: true
-        link_to_account:
-          type: boolean
-          default: false
-    IdpConsentResponse:
-      type: object
-      required:
-      - status
-      - redirect_url
-      properties:
-        status:
-          type: string
-        redirect_url:
-          type: string
-          format: uri
-    IdpExchangeRequest:
-      type: object
-      required:
-      - client_id
-      - client_secret
-      - code
-      properties:
-        client_id:
-          type: string
-        client_secret:
-          type: string
-        code:
-          type: string
-    IdpExchangeResponse:
-      type: object
-      required:
-      - status
-      - kind
-      - client_id
-      - external_login
-      properties:
-        status:
-          type: string
-        kind:
-          type: string
-          enum:
-          - register
-          - verify
-        client_id:
-          type: string
-        external_login:
-          type: string
-        verified:
-          anyOf:
-          - type: boolean
-          - type: 'null'
-        device_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
-        fingerprint_registered:
-          anyOf:
-          - type: boolean
-          - type: 'null'
+        document:
+          $ref: '#/components/schemas/DocumentOut'
   securitySchemes:
     BearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
       description: Access JWT (или cookie `authicer_access` в браузере)
-    ApiKeySecret:
+    ApiKey:
       type: apiKey
       in: header
-      name: X-Api-Key-Secret
-      description: Секрет API key (выдаётся один раз при создании ключа)
-    ApiKeyId:
-      type: apiKey
-      in: header
-      name: X-Api-Key-Id
-      description: UUID ключа (опционально, ускоряет поиск)
+      name: X-Api-Key
+      description: Составной API-ключ устройства `{name}_{public_id}_{secret}` для device-эндпоинтов
 servers:
-- url: https://authicer.waslab.top/api/v1
-  description: Production (waslab)
+- url: http://localhost/api/v1
+  description: Docker Compose (nginx → backend)
 - url: http://127.0.0.1:8000/api/v1
   description: Local uvicorn
 x-service-root:
-  url: https://authicer.waslab.top/
+  url: http://localhost/
   health: /api/v1/health

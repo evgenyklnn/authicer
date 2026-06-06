@@ -199,7 +199,9 @@ ENDPOINT_ERRORS = {
     ("POST", "/me/sessions/{session_id}/revoke"): _E(
         {"400": [V], "401": SESSION_401, "403": BANNED_403, "404": ["SESSION_NOT_FOUND"]}
     ),
-    ("POST", "/me/documents"): _E({"401": SESSION_401, "403": BANNED_403}),
+    ("POST", "/me/documents"): _E(
+        {"401": SESSION_401, "403": BANNED_403, "413": ["PAYLOAD_TOO_LARGE"]}
+    ),
     ("GET", "/me/documents"): _E({"401": SESSION_401, "403": BANNED_403}),
     ("GET", "/me/documents/{document_id}"): _E(
         {"401": SESSION_401, "403": BANNED_403, "404": ["DOCUMENT_NOT_FOUND"]}
@@ -347,6 +349,12 @@ SUCCESS_OVERRIDES = {
     },
 }
 
+# Per-endpoint example message override: (METHOD, path, status) -> message.
+EXAMPLE_OVERRIDES = {
+    # Documents have no in-app size cap; a 413 would come from the proxy/body limit.
+    ("POST", "/me/documents", "413"): "Uploaded file is too large.",
+}
+
 # Device endpoints authenticate via the composite `X-Api-Key` header.
 DEVICE_APIKEY_ONLY = {
     ("POST", "/public/device-challenge"),
@@ -414,7 +422,11 @@ def _apply_endpoint_responses(path: str, method: str, operation: dict) -> None:
         # Safe default for any newly added authenticated endpoint.
         errmap = _E({"401": SESSION_401, "403": BANNED_403})
     for status, codes in errmap.items():
-        responses[status] = _error_response(status, codes)
+        resp = _error_response(status, codes)
+        msg = EXAMPLE_OVERRIDES.get((key[0], key[1], status))
+        if msg:
+            resp["content"]["application/json"]["example"]["error"]["message"] = msg
+        responses[status] = resp
 
 
 def _apply_security(path: str, method: str, operation: dict) -> None:

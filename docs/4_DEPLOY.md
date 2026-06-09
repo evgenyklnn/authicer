@@ -1,5 +1,17 @@
 # Руководство по настройке и запуску системы
 
+Все компоненты системы запускаются в Docker-контейнерах при помощи Docker Compose. Для этого были разработаны образы контейнеров для фронтенда и бэкенда, а также использованы образы PostgreSQL и Redis из Docker Hub. Доступно два варианта запуска: локальный для разработки и тестирования (без TLS) и production. Для них реализованы различные конфигурации Docker Compose и Nginx.
+
+## Образы frontend и backend
+
+Для образов frontend и backend были написаны Dockerfile, размещенные в директориях /frontend и /backend репозитория соответственно. Данные образы используют многоэтапную сборку, что позволяет уменьшить их размер
+
+Образ backend включает FastAPI-приложение, веб-сервером для которого выступает Uvicorn.
+
+Образ frontend включает веб-сервер Nginx, выполняющий роль реверс-прокси и SPA-сервера. React-приложение собирается в процессе сборки образа, его файлы раздаются Nginx.
+
+В CI/CD на этапе `build` реализована сборка образов authicer/frontend и authicer/backend и их размещение в реестре контейнеров репозитория GitLab, откуда они могут быть получены для запуска системы.
+
 ## Локальное тестирование
 
 При локальном тестировании используются `docker-compose.yml` и `docker-compose.override.yml`, `nginx/default.dev.conf` (без TLS). 
@@ -48,16 +60,19 @@ docker compose up -d --build
 
 > Внимание: `-v` удаляет все данные PostgreSQL.
 
-## Структура compose-сервисов
+## 3.4 Описание конфигурации Docker Compose
+Запускаемая система включает 4 контейнера:
+- frontend (образ - authicer/frontend) - Nginx, выполняющий роль реверс-прокси и SPA-сервера;
+- backend (образ - authicer/backend) - API-сервис;
+- postgres - база данных PostgreSQL;
+- redis - база данных Redis.
 
-| Сервис | Контейнер | Порты (host) |
-|--------|-----------|--------------|
-| postgres | authicer-postgres | внутренняя сеть |
-| redis | authicer-redis | внутренняя сеть |
-| backend | authicer-backend | внутренняя сеть |
-| frontend | authicer-frontend | `80:8080`, `443:8443` |
+Все контейнеры объединены в Docker-сеть authicer_net, порты пробрасываются только для frontend (80 в локальном варианте, 80 и 443 в production).
 
-Сеть: `authicer_net`. Тома: `authicer_pgdata`, `backend_storage`, `backend_logs`.
+Используются следующие Docker-тома:
+- authicer_pgdata - том с данными PostgreSQL;
+- backend_storage - том для хранения загружаемых пользователями файлов;
+- backend_logs - том с журналами бэкенда.
 
 ## Переменные окружения
 
@@ -66,14 +81,14 @@ docker compose up -d --build
 | `POSTGRES_USER` | Пользователь PostgreSQL | `authicer` |
 | `POSTGRES_PASSWORD` | Пароль PostgreSQL | задать в `.env` |
 | `POSTGRES_DB` | Имя БД | `authicer` |
-| `DATABASE_URL` | SQLAlchemy URL для backend | `postgresql+psycopg://user:pass@authicer-postgres:5432/database` (в Docker) |
+| `DATABASE_URL` | URL для подключения backend к БД | `postgresql+psycopg://user:pass@authicer-postgres:5432/database` |
 | `JWT_SECRET_KEY` | Секрет подписи JWT | длинная случайная строка |
 | `JWT_EXPIRE_MINUTES` | Время жизни access JWT | `60` |
-| `BCRYPT_ROUNDS` | Cost bcrypt | `12` |
+| `BCRYPT_ROUNDS` | Количество итераций в bcrypt | `12` |
 | `OAUTH_CALLBACK_URL` | Redirect URI OAuth | `https://authicer.waslab.top/api/v1/auth/oauth/callback` |
 | `OAUTH_SUCCESS_REDIRECT_URL` | Куда редиректить после OAuth | `https://authicer.waslab.top/oauth/success` |
-| `OAUTH_GITHUB_CLIENT_ID` / `SECRET` | GitHub OAuth | пусто = провайдер выключен |
-| `OAUTH_GOOGLE_CLIENT_ID` / `SECRET` | Google OAuth | пусто = провайдер выключен |
+| `OAUTH_GITHUB_CLIENT_ID` | GitHub OAuth | пусто = провайдер выключен |
+| `OAUTH_GOOGLE_CLIENT_ID` | Google OAuth | пусто = провайдер выключен |
 | `AVATAR_DIR` | Каталог аватаров | `backend/storage/avatars` |
 | `AVATAR_MAX_BYTES` | Лимит размера аватара | `2000000` |
 | `SMTP_HOST`, `SMTP_PORT` | SMTP-сервер | по провайдеру |
@@ -83,7 +98,3 @@ docker compose up -d --build
 | `RATE_LIMIT_ENABLED` | Включить rate limiting | `true` |
 | `SEED_ADMIN_EMAIL` | Email bootstrap-админа | опционально |
 | `SEED_ADMIN_PASSWORD` | Пароль bootstrap-админа | опционально |
-
-### Важно про пароль PostgreSQL
-
-Пароль в `.env` применяется к **новому** тома при первом `docker compose up`. Если том `authicer_pgdata` уже создан со старым паролем, смена `.env` не изменит пароль внутри БД — нужен `docker compose down -v` или `ALTER USER` вручную.
